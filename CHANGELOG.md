@@ -5,7 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.5.0] - Unreleased
+
+### Changed
+
+- Needs Node.js 22.13 or newer (`engines.node >= 22.13`, was `>= 18`), so the server can use
+  the built-in `node:sqlite`. Node 18 and 20 are past End-of-Life. CI tests 22.13.0, 22.x and 24.x
+  (was 18.x, 20.x, 22.x); README, `docs/install.md` and `site-src/readme_template.md` say 22.13.
+  The Node 18 mock-timer fallback in `test/ll47-reports.test.mjs` is gone.
 
 ## [1.4.0] - 2026-11-19
 

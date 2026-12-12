@@ -1,5 +1,5 @@
 // What ships in the npm package. These checks run `npm pack --dry-run`, and on some npm versions
-// (CI's, on Node 18, 20 and 22) `prepare` still runs despite --ignore-scripts, so tsc rewrites
+// (seen in CI on Node 18, 20 and 22) `prepare` still runs despite --ignore-scripts, so tsc rewrites
 // dist/ while other test files are importing it ("unexpected EOF", #49 review). So they live
 // here, outside the one-folder-deep test/*.test.mjs glob, and `npm test` runs this file by
 // itself after the main suite has finished. test/live-split.test.mjs keeps it that way.

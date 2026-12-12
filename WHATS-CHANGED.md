@@ -7,6 +7,13 @@ This page lists the changes to nyc-311-mcp that a reader would notice: new tools
 
 To report a bug in this server or ask for a new feature, [open an issue on GitHub](https://github.com/BetaNYC/nyc-311-mcp/issues).
 
+## Unreleased: Needs Node 22.13 or newer
+
+- **Tags:** MCP
+- **What changed:** The server now needs Node.js 22.13 or newer. It used to run on Node.js 18 and 20, but both are past the end of their support and no longer get security fixes. From Node.js 22.13, its built-in database works without extra setup. That lets later releases read address and district files. Older Node.js versions are no longer supported or tested, and a later release will not run on them. Check yours with `node --version` in a terminal and install the LTS version from [nodejs.org](https://nodejs.org/).
+- **MCP version:** [nyc-311-mcp 1.5.0](CHANGELOG.md)
+- **More detail:** [How to install](docs/install.md) · [Release notes](CHANGELOG.md)
+
 ## 2026-11-19: Answers about the data give BetaNYC's email address
 
 - **Tags:** MCP

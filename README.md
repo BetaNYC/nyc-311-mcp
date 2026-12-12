@@ -48,7 +48,7 @@ It went through 19 beta builds before this release. The full history is in
 
 ## Install
 
-You need [Node.js](https://nodejs.org/) 18 or later.
+You need [Node.js](https://nodejs.org/) 22.13 or later.
 
 **Claude Desktop.** In the Claude menu, choose **Settings…** › **Developer** › **Edit Config**,
 and add this inside `mcpServers` in `claude_desktop_config.json`:

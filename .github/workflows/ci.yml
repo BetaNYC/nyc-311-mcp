@@ -7,12 +7,12 @@
 # platform/system/engineering-standards.md: tests run at both ends of the
 # declared version range so version drift is caught before merge.
 #
-# Node matrix: 18.x, 20.x and 22.x. package.json declares "engines.node >= 18"
-# and the README says "Node.js 18 or later", so 18 is tested to back that claim,
-# even though Node 18 reached End-of-Life on 2025-04-30 (it was dropped here
-# earlier for that reason; restored 2026-11-07 when the Parquet dependencies
-# were added, PR #19 QA). If 18 is ever dropped, raise engines and the README
-# floor in the same change.
+# Node matrix: 22.13.0, 22.x and 24.x. package.json declares "engines.node >= 22.13"
+# and the README says "Node.js 22.13 or later", so 22.13.0 is tested to back
+# that floor, 22.x for the newest 22 and 24.x for the current LTS. The floor was raised from 18 on
+# 2026-12-11 so the server can use the built-in node:sqlite (Node 18 and 20 are
+# past End-of-Life). If the floor moves again, change engines, the README,
+# docs/install.md and this matrix in the same change.
 #
 # Runs `npm test`, which is
 # `npm run build && node --test dist/nyc-311.test.js test/*.test.mjs` — the same
@@ -84,9 +84,9 @@ jobs:
       fail-fast: false
       matrix:
         node-version:
-          - "18.x"
-          - "20.x"
+          - "22.13.0"
           - "22.x"
+          - "24.x"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
