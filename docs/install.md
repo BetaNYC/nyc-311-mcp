@@ -15,7 +15,7 @@ an AI assistant to notice danger.
 
 You need:
 
-- **Node.js 18 or later.** Check with `node --version` in a terminal. Get it from
+- **Node.js 22.13 or later.** Check with `node --version` in a terminal. Get it from
   [nodejs.org](https://nodejs.org/) (the LTS version) if it's missing or older.
 - **An AI app that supports MCP**, such as Claude Desktop or Claude Code.
 - **Optional: a free NYC 311 API key.** Seven tools need it: the calendar, status, the two

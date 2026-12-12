@@ -809,14 +809,7 @@ test("fiscal-year call, slow portal: answers within the wait from saved months, 
     },
   });
   const rows = () => requests.filter((r) => r.url.pathname === "/resource/wewp-mm3p.json");
-  // Node 20.11+ takes { apis }; Node 18 takes the array (package.json engines: >=18).
-  let legacy = false;
-  try {
-    mock.timers.enable({ apis: ["setTimeout"] });
-  } catch {
-    mock.timers.enable(["setTimeout"]);
-    legacy = true;
-  }
+  mock.timers.enable({ apis: ["setTimeout"] });
   t.after(() => mock.timers.reset());
   let env;
   const first = directoryAssistanceReport(daArgs({ fiscal_year: 2027 }), soda, NOW).then((e) => (env = e));
@@ -834,9 +827,6 @@ test("fiscal-year call, slow portal: answers within the wait from saved months, 
   assert.match(fy.note, /still loading/);
   assert.equal(env.data.months_from_cache, 2);
   assert.equal(most, 1, `${most} requests at once`);
-  // Node 18's mock timers never fire a timer set after the first tick, so the rest is
-  // checked there by the real-clock test below.
-  if (legacy) return t.diagnostic("Node 18 mock timers: background part checked by the real-clock test");
   // A second call while they load waits on the same requests: no new ones.
   let env2;
   const second = directoryAssistanceReport(daArgs({ fiscal_year: 2027 }), soda, NOW).then((e) => (env2 = e));
