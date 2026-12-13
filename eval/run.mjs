@@ -56,7 +56,7 @@ export async function answer(tool, args) {
     try {
       const r = await callTool(tool, args);
       if (r.isError) throw new Error(r.content[0].text);
-      return JSON.parse(r.content[0].text.slice(0, -SAFETY_LINE.length));
+      return JSON.parse(r.content[0].text);
     } finally {
       globalThis.fetch = saved;
     }

@@ -11,7 +11,7 @@ const { callTool, MAX_SR_NUMBERS, SR_BATCH_SIZE } = await import("../dist/tools.
 const { SAFETY_LINE } = await import("../dist/emergency.js");
 
 const SR = (n) => ({ SRNumber: n, Agency: "DSNY", Problem: "Snow or Ice", Status: "Closed" });
-const answer = (r) => JSON.parse(r.content[0].text.slice(0, -SAFETY_LINE.length));
+const answer = (r) => JSON.parse(r.content[0].text);
 const numbers = (count, from = 0) => Array.from({ length: count }, (_, i) => `311-${20000000 + from + i}`);
 
 /**

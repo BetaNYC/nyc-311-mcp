@@ -11,7 +11,7 @@ import { SAFETY_LINE } from "../dist/emergency.js";
 const DS = JSON.parse(readFileSync(new URL("../DATA-SOURCES.json", import.meta.url), "utf8"));
 const byId = (id) => DS.sources.find((s) => s.id === id);
 const SR = (n) => ({ SRNumber: `311-${n}`, Agency: "DSNY", Problem: "Snow or Ice", Status: "Closed" });
-const answer = (r) => JSON.parse(r.content[0].text.slice(0, -SAFETY_LINE.length));
+const answer = (r) => JSON.parse(r.content[0].text);
 
 let calls = 0;
 globalThis.fetch = async (url, init = {}) => {

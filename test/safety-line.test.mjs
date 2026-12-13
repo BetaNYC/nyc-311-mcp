@@ -118,18 +118,24 @@ test("every response from all 24 tools ends with the safety line (the shared thr
       if (!r.isError) assert.ok(r.structuredContent && !("safety_line" in r.structuredContent), name);
       continue;
     }
-    assert.ok(text.endsWith(`\n\n${SAFETY_LINE}`), `${name}: ...${text.slice(-160)}`);
-    assert.ok(!text.startsWith(SAFETY_LINE), `${name}: no longer the first line`);
-    if (r.isError) assert.equal(text.split(SAFETY_LINE).length, 2, `${name}: once in an error`);
-    if (!r.isError) {
-      const out = JSON.parse(text.slice(0, -SAFETY_LINE.length));
-      // The sentence is the structured field and the last line, nowhere else.
-      assert.equal(text.split(SAFETY_LINE).length, 3, `${name}: field and last line only`);
+    if (r.isError) {
+      assert.equal(r.content.length, 1, `${name}: an error is one block`);
+      assert.ok(text.endsWith(`\n\n${SAFETY_LINE}`), `${name}: ...${text.slice(-160)}`);
+      assert.ok(!text.startsWith(SAFETY_LINE), `${name}: no longer the first line`);
+      assert.equal(text.split(SAFETY_LINE).length, 2, `${name}: once in an error`);
+    } else {
+      // A JSON answer is two text blocks (#61): the JSON alone, strictly parseable, then the safety
+      // line as the last block, so it is still the last thing the reader gets.
+      assert.equal(r.content.length, 2, `${name}: JSON block, then safety-line block`);
+      assert.equal(r.content[1].type, "text", name);
+      assert.equal(r.content[1].text, SAFETY_LINE, `${name}: last block is the safety line, alone`);
+      const out = JSON.parse(text);
+      assert.equal(text.split(SAFETY_LINE).length, 2, `${name}: field in the JSON block only`);
       assert.equal(Object.keys(out)[0], "safety_line", name);
       assert.equal(out.safety_line, SAFETY_LINE, name);
     }
   }
   // A detected danger still leads first_line with its own 911 line.
-  const gas = JSON.parse((await callTool("how_to_report", { description: "I smell gas in my kitchen" })).content[0].text.slice(0, -SAFETY_LINE.length));
+  const gas = JSON.parse((await callTool("how_to_report", { description: "I smell gas in my kitchen" })).content[0].text);
   assert.match(gas.first_line, /^Call 911/);
 });
