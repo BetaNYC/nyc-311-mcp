@@ -292,7 +292,7 @@ export function parseToolArgs<K extends keyof typeof ARG_SHAPES>(
 
 /**
  * Every response from every tool, success or error, ends with SAFETY_LINE as its last line (Noel,
- * beta round 17), and every structured answer carries it as its first field (safety_line). A tool
+ * beta round 17; for a JSON answer, the last content block, so the first block stays valid JSON), and every structured answer carries it as its first field (safety_line). A tool
  * that detects danger (how_to_report, draft_311_report) still leads first_line with a stronger 911
  * line at the top. An error message carries it once, at the end.
  */
@@ -309,8 +309,9 @@ export async function callTool(name: string, args: unknown) {
   const out = await runToolRaw(name, args);
   const text = out.content[0].text;
   if (out.isError) return { content: [{ type: "text", text: `${withoutSafetyLine(text)}\n\n${SAFETY_LINE}` }], isError: true };
-  // The JSON keeps its safety_line field; the sentence is the text's last line once more, as Noel asked.
-  return { content: [{ type: "text", text: `${text}\n\n${SAFETY_LINE}` }] };
+  // The JSON keeps its safety_line field; the sentence is also the response's last line, as Noel
+  // asked (beta round 17). It is its own text block, so the JSON block parses strictly (#61).
+  return { content: [{ type: "text" as const, text }, { type: "text" as const, text: SAFETY_LINE }] };
 }
 
 /**

@@ -260,7 +260,7 @@ test("get_service_request / get_service_request_list through callTool: plain_lan
   try {
     const one = await callTool("get_service_request", { sr_number: "311-17323508" });
     assert.notEqual(one.isError, true, one.content[0].text);
-    const parsed = JSON.parse(one.content[0].text.slice(0, -SAFETY_LINE.length));
+    const parsed = JSON.parse(one.content[0].text);
     assert.equal(parsed.plain_language.status, "Closed");
     assert.doesNotMatch(one.content[0].text, /99999/);
 
@@ -271,7 +271,7 @@ test("get_service_request / get_service_request_list through callTool: plain_lan
     assert.doesNotMatch(miss.content[0].text, /Response body|wasn't found!|"Error"|NotFound/);
 
     const many = await callTool("get_service_request_list", { sr_numbers: ["311-17323508", "311-17323514", "311-70999528"] });
-    assert.deepEqual(JSON.parse(many.content[0].text.slice(0, -SAFETY_LINE.length)).not_found, ["311-70999528"]);
+    assert.deepEqual(JSON.parse(many.content[0].text).not_found, ["311-70999528"]);
   } finally {
     globalThis.fetch = realFetch;
   }

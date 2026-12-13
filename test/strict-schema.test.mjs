@@ -47,7 +47,7 @@ test("get_status still answers a valid call", async () => {
   assert.notEqual(result.isError, true, result.content[0].text);
   // The API's answer is kept as returned; plain_language and source are added (beta retest 1),
   // and provenance (#41, #42).
-  const { plain_language, source, provenance, safety_line, ...asReturned } = JSON.parse(result.content[0].text.slice(0, -SAFETY_LINE.length));
+  const { plain_language, source, provenance, safety_line, ...asReturned } = JSON.parse(result.content[0].text);
   assert.equal(safety_line, SAFETY_LINE);
   assert.deepEqual(asReturned, STUB_BODY);
   assert.ok(plain_language.answer);

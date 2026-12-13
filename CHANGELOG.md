@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.5.0] - Unreleased
 
+### Fixed
+
+- A JSON answer is now valid JSON on its own (#61). The safety sentence used to be glued onto
+  the end of the JSON text, so a strict JSON parser failed on it (found in a smoke test of
+  `list_311_categories`; every tool that answers in JSON did the same). The sentence is
+  deliberate (Noel's decision, beta round 17: the last line of every response, like a doctor's
+  office phone message), so it stays, now as its own second text block after the JSON block.
+  The JSON block still carries it once as the first field, `safety_line`. Clients that read
+  only the first content block get one JSON document; clients that show every block still end
+  on the 911 sentence. Errors are unchanged (one plain-text block ending with the sentence),
+  and so are the three shared tools (`whats_changed`, `about_betanyc`, `about_data`), whose
+  text is prose, not JSON.
+
 ### Changed
 
 - Needs Node.js 22.13 or newer (`engines.node >= 22.13`, was `>= 18`), so the server can use
