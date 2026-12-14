@@ -14,9 +14,43 @@ Built by [BetaNYC](https://beta.nyc). Free and open source.
 > answers from City data; they may contain errors. Check the City's 311 page before you
 > report. If this is an emergency, or if you think this is an emergency, call 911."
 
-## What's new in 1.3.0
+## What's new in 1.5.0
 
-Version 1.3.0 has **24** tools. Three are new: `whats_changed` tells you what changed in the
+Version 1.5.0 still has **24** tools. Two things changed.
+
+- **A JSON answer is valid JSON on its own.** Tools that answer in JSON used to end the text
+  with the 911 sentence, so a program that reads JSON strictly could not parse it. The
+  sentence now comes as a second block after the JSON, so clients that show every block still
+  end on it, and the JSON block keeps a copy in its `safety_line` field.
+- **It needs Node.js 22.13 or later.** It used to run on Node.js 18 and 20, which no longer
+  get security fixes.
+
+## What was new in 1.4.0
+
+Version 1.4.0 also has **24** tools. It changes what the tools say about their data and how
+they behave when the City's 311 service is slow.
+
+- **Where the data comes from.** `about_data` says for each source whether it is the
+  publisher's own record, a copy BetaNYC modified, or something BetaNYC produced. It names the
+  dataset, its publisher and a link, and gives lab@beta.nyc for questions and error reports.
+  The district numbers and the Local Law 47 reports say plainly that they are BetaNYC's, not
+  an official record.
+- **No API key.** Without a 311 API key, `about_data` says the 311 calendar, status alerts and
+  request lookups are not available on that server.
+- **Read-only.** Every tool tells your AI app that it only reads. None of them files, changes
+  or closes a 311 request.
+- **Slow City service.** A call to the City's 311 API stops waiting after 30 seconds and says
+  so in plain words. Answers from it name the source, link to it and say when they were
+  fetched.
+- **Request lookup.** `get_service_request_list` takes up to 200 different numbers in one
+  call, in the order you give them. If the City stops answering partway, you get what was
+  found and a list of the numbers still to check.
+- **Draft a report.** `draft_311_report` lists every kind of problem the City's list offers,
+  not only the first 15. For a pothole that includes "Rough, Pitted or Cracked Roads".
+
+## What was new in 1.3.0
+
+Version 1.3.0 had **24** tools. Three were new: `whats_changed` tells you what changed in the
 server, `about_betanyc` says who built it and where to report a bug in this server or ask for a new feature,
 and `about_data` says where each answer's data comes from, whether it is official, how current it is, and
 where to check it. Every BetaNYC MCP server is getting these three tools; nyc-311-mcp is the first. The
