@@ -4,7 +4,7 @@ title: Install nyc-311-mcp
 
 # Install nyc-311-mcp
 
-nyc-311-mcp connects an AI assistant to New York City's 311 data. Version 1.3.0 has 24
+nyc-311-mcp connects an AI assistant to New York City's 311 data. Version 1.5.0 has 24
 tools (1.2.0 has 21). This page covers Claude Desktop and Claude Code. Any app that runs MCP servers works
 the same way: it runs `npx -y @betanyc/nyc-311-mcp`.
 
