@@ -17,7 +17,7 @@
 import { cleanWarning } from "./warning-text.js";
 import { z } from "zod";
 import { assertNoZip, redactZip, scrubZipValues } from "./envelope.js";
-import { articleUrl, contentClient, NotFoundError, CATEGORY_ID, PORTAL, type Article, type ArticleSummary, type Category, type ContentAction, type ContentClient, type Fetched } from "./content-311.js";
+import { articleUrl, contentClient, NotFoundError, CATEGORY_ID, PORTAL, type Article, type ArticleSection, type ArticleSummary, type Category, type ContentAction, type ContentClient, type Fetched } from "./content-311.js";
 import { BOROUGHS, boardstatData, DISTRICT_JSON, DISTRICT_SHAPE, problemTrend } from "./district-tools.js";
 import type { BoardStatData } from "./boardstat-data.js";
 import { ASSISTANT_INSTRUCTION, BUILT_IN_911, BUILT_IN_911_READ, PAST, RECURRING, assessDanger, CRIME_POINTER, CRIME_WORDS, emergencyLead, GENERIC_911, normalize, SAFETY_LINE, SAFETY_LINE_SOURCE, type DangerAssessment } from "./emergency.js";
@@ -888,6 +888,9 @@ function agencyOf(fromAction: string | null, actionCount: number, text: string):
 export type Match = ReturnType<typeof describeArticle>;
 export type Alternative = { rank: number; title: string; ka_number: string; portal_url: string; summary: string; score: number; matched_words: string[]; found_in_categories: string[] };
 
+/** Words in many section and option names, which say nothing about which problem it is. */
+const SECTION_GENERIC = new Set(["complaint", "report", "request", "file", "problem", "issue", "information", "status", "check", "new", "york", "city", "nyc"].map((w) => stem(w)));
+
 function describeArticle(q: Query, a: Article, rank: number, score: number, hits: string[], confidence: string, categories: string[], fetched: Fetched<Article>) {
   const actions = a.sections.flatMap((s) => s.actions.map((x) => ({ section: s.name, ...x })));
   // The best action is the one whose name, detail or section shares the most words with
@@ -918,11 +921,38 @@ function describeArticle(q: Query, a: Article, rank: number, score: number, hits
     if (distinct === 1) otherPlace = best.name ?? best.section;
     best = null;
   }
-  const bestSection = best ? a.sections.find((s) => s.name === best!.section) : null;
+  // A report option none of whose words the person used, while a section with no report
+  // option is named in their words, is not theirs: KA-01093's only option is "Cave-In on
+  // Street", and "a pothole on my block" fits its "Pothole Complaint" section, which the API
+  // lists no option for (bench loop 2, 2026-12-23). That section answers instead. The
+  // person's own words are compared, not the word list's (which adds "cave" to "pothole"),
+  // and words every section name has ("Complaint", "Report") do not count.
+  const ownWords = stems(q.text);
+  const wordsIn = (text: string) => [...stems(text)].filter((t) => ownWords.has(t) && !SECTION_GENERIC.has(t)).length;
+  let sectionInstead: ArticleSection | null = null;
+  let passedOver: (typeof actions)[number] | null = null;
+  if (best && !wordsIn(`${best.name ?? ""} ${best.problem_detail ?? ""} ${best.section}`)) {
+    let top = 0;
+    for (const sec of a.sections) {
+      // Only a section that is itself a way to report (its own "File a Complaint" part), not
+      // one that only explains (KA-01074's "Carbon Monoxide and Smoke Detectors").
+      if (sec.actions.length || /^911\b/.test(sec.name) || !/File a Complaint/i.test(sec.text)) continue;
+      const n = wordsIn(sec.name);
+      if (n > top) {
+        top = n;
+        sectionInstead = sec;
+      }
+    }
+    if (sectionInstead) {
+      passedOver = best;
+      best = null;
+    }
+  }
+  const bestSection = best ? a.sections.find((s) => s.name === best!.section) : sectionInstead;
   // No report option picked: the section whose name shares the person's words, if any
   // (Graffiti's "USPS Mailbox" section has no report option, only what to do).
-  let matchedSection: { name: string; says: string } | null = null;
-  if (!best) {
+  let matchedSection: { name: string; says: string } | null = sectionInstead ? { name: sectionInstead.name, says: sentences(sectionInstead.text).slice(0, 3).join(" ") } : null;
+  if (!best && !sectionInstead) {
     let top = 0;
     for (const sec of a.sections) {
       if (/^911\b/.test(sec.name)) continue;
@@ -967,8 +997,12 @@ function describeArticle(q: Query, a: Article, rank: number, score: number, hits
     matched_words: hits,
     found_in_categories: categories,
     call_911: call911Text(a),
-    ...agencyOf(best?.agency ?? (agencies.length === 1 && !otherPlace ? agencies[0] : null), actions.length, all),
-    problem_type: best?.problem ?? null,
+    // The agency and problem type stay when every option shares them (KA-01093: DOT, Street
+    // Condition); only the option and its Problem Detail ("Cave-in") are another section's.
+    ...(sectionInstead && distinct > 1
+      ? agencyOf(null, 0, sectionInstead.text)
+      : agencyOf((best ?? passedOver)?.agency ?? (agencies.length === 1 && !otherPlace ? agencies[0] : null), actions.length, all)),
+    problem_type: (best ?? (distinct === 1 ? passedOver : null))?.problem ?? null,
     problem_detail: best?.problem_detail ?? null,
     best_action: best ? { section: best.section, name: best.name } : null,
     problem_types: problems,
@@ -976,13 +1010,16 @@ function describeArticle(q: Query, a: Article, rank: number, score: number, hits
     ...(actions.length ? {} : { agencies_named_in_text: named, no_reportable_action: "The article lists no report option with an agency and problem type. Follow what its text says." }),
     ...(actions.length && !best
       ? {
-          no_best_action: otherPlace
+          no_best_action: passedOver
+            ? `Your words fit the article's "${sectionInstead!.name}" section, and the 311 API lists no report option for it. The article's report option "${passedOver.name ?? passedOver.section}" is for its "${passedOver.section}" section, a different problem. Report this from the "${sectionInstead!.name}" part of the article's page on 311 Online (portal_url), or by phone.`
+            : otherPlace
             ? `This is the closest 311 article, but not an exact match: its only report option is "${otherPlace}", for a place your words did not name. Read the article to see whether the City takes this report.`
             : "The article's report options go to different agencies or problem types, and your words did not pick one. They are all in report_actions.",
         }
       : {}),
     ...(otherPlace ? { exact_match: false as const } : {}),
     ...(matchedSection ? { matched_section: matchedSection } : {}),
+    ...(sectionInstead ? { section_has_no_report_option: true as const } : {}),
     // Every report option, none left out (KA-02136 has 60): the person picks one.
     report_actions: actions,
     what_happens_next: (bestSection && whatHappensNext(bestSection.text)) ?? whatHappensNext(all),
@@ -1062,6 +1099,8 @@ const oldest = (xs: Fetched<unknown>[]) => xs.map((x) => x.fetched_at).sort()[0]
 
 type OneMatch = {
   routed: Category[];
+  /** Leaves of a parent category_id left unread (boundLeaves). */
+  skipped: Category[];
   articlesScored: number;
   pool: ArticleSummary[];
   best: Match | null;
@@ -1151,15 +1190,35 @@ function leavesUnder(c: Category, cats: Category[]): Category[] {
   return children.flatMap((x) => leavesUnder(x, cats)).filter((x) => x.id !== "311-19"); // "A to Z" returns no articles
 }
 
+/**
+ * At most MAX_CATEGORIES of a parent's leaves, the ones whose name and description (and
+ * their parents' up to `top`) share the most of the person's words; ties keep the API's
+ * order. Transportation (311-18) has 11, and reading all of them in one answer ran into the
+ * City's rate limit (bench loop 2, 2026-12-23). The rest are named, not read.
+ */
+function boundLeaves(q: Query, leaves: Category[], top: Category, cats: Category[]): { read: Category[]; skipped: Category[] } {
+  if (leaves.length <= MAX_CATEGORIES) return { read: leaves, skipped: [] };
+  const byId = new Map(cats.map((c) => [c.id, c]));
+  const score = (c: Category) => {
+    let s = 0;
+    for (let x: Category | undefined = c; x && x.id !== top.id; x = x.parent_id ? byId.get(x.parent_id) : undefined) s += scoreCategory(q, x);
+    return s;
+  };
+  const order = leaves.map((c, i) => ({ c, i, s: score(c) })).sort((a, b) => b.s - a.s || a.i - b.i);
+  const keep = new Set(order.slice(0, MAX_CATEGORIES).map((x) => x.c.id));
+  return { read: leaves.filter((c) => keep.has(c.id)), skipped: leaves.filter((c) => !keep.has(c.id)) };
+}
+
 /** One description against 311's articles: route, score, read the best in full. */
 async function matchOne(q: Query, client: ContentClient, cats: Category[], used: Fetched<unknown>[], categoryId: string | undefined, limit: number): Promise<OneMatch> {
   let routed: Category[];
+  let skipped: Category[] = [];
   if (categoryId) {
     const c = cats.find((x) => x.id === categoryId);
     if (!c) throw new Error(`311 has no category ${categoryId}. list_311_categories lists them.`);
     // Only categories with no subcategories hold articles. A parent (311-11 Housing &
     // Buildings) searches every one under it, not zero articles (bench loop 1, 2026-12-23).
-    routed = leavesUnder(c, cats);
+    ({ read: routed, skipped } = boundLeaves(q, leavesUnder(c, cats), c, cats));
   } else {
     routed = routeCategories(q, cats);
   }
@@ -1216,7 +1275,7 @@ async function matchOne(q: Query, client: ContentClient, cats: Category[], used:
     }
     alternatives.push({ rank: i + 1, title: x.a.title, ka_number: x.a.ka_number, portal_url: articleUrl(x.a.ka_number), summary: x.a.description, score: x.score, matched_words: x.hits, found_in_categories: x.cats });
   }
-  return { routed, articlesScored: pool.size, pool: [...pool.values()].map((x) => x.a), best, alternatives, unreadable };
+  return { routed, skipped, articlesScored: pool.size, pool: [...pool.values()].map((x) => x.a), best, alternatives, unreadable };
 }
 
 /**
@@ -1400,6 +1459,12 @@ async function howToReportInner(args: z.infer<z.ZodObject<typeof HOW_SHAPE>>, cl
       categories: main.routed.map((c) => ({ id: c.id, name: c.name })),
       articles_scored: main.articlesScored,
       words_recognized: q.matched,
+      ...(main.skipped.length
+        ? {
+            not_searched: main.skipped.map((c) => ({ id: c.id, name: c.name })),
+            not_searched_note: `This category has ${main.routed.length + main.skipped.length} subcategories. The ${main.routed.length} closest to the description were read, to stay within the City's request limit. To search one of the others, give its id as category_id.`,
+          }
+        : {}),
     },
     source: {
       name: "NYC 311 Public API, content operations (GetCategory, GetContentList, GetContent): the articles on 311 Online",
@@ -1474,7 +1539,7 @@ async function list311CategoriesInner(args: z.infer<z.ZodObject<typeof CATEGORIE
       categories: kids(null).map((c) => ({ id: c.id, name: c.name, description: c.description, ...(kids(c.id).length ? { subcategories: kids(c.id).map(brief) } : {}) })),
       count: cats.value.length,
       more: "This is a summary. Give a category_id: a category with subcategories lists them with their descriptions; one with none lists its articles, 20 at a time.",
-      note: "Only categories with no subcategories hold articles. Give one as category_id here to list its articles, or to how_to_report to search only it (a category with subcategories there searches all of them). \"A to Z\" (311-19) returns no articles through the API.",
+      note: "Only categories with no subcategories hold articles. Give one as category_id here to list its articles, or to how_to_report to search only it (a category with subcategories there searches up to 5 of them, the closest to the description, and names the rest). \"A to Z\" (311-19) returns no articles through the API.",
       source: { ...source, fetched_at: cats.fetched_at },
       ...(cats.stale ? { stale: true as const, warning: cats.warning } : {}),
     });
@@ -1534,7 +1599,7 @@ export const REPORT_TOOLS = [
         borough: { type: "string", enum: [...BOROUGHS], description: "Optional. 311's articles are citywide, so this does not change the match; it is noted for the report." },
         ...DISTRICT_JSON,
         last_days: { type: "integer", minimum: 1, maximum: 3660, description: "With a district: count reports over the last N days of data (default 365)." },
-        category_id: { type: "string", description: "Search only this 311 category (an id from list_311_categories, e.g. '311-12' for Noise). A category with subcategories searches every subcategory under it." },
+        category_id: { type: "string", description: "Search only this 311 category (an id from list_311_categories, e.g. '311-12' for Noise). A category with subcategories searches up to 5 of the subcategories under it, the closest to the description; searched.not_searched names the rest." },
         limit: { type: "integer", minimum: 1, maximum: 5, description: "How many articles to return (default 3)." },
       },
       required: ["description"],

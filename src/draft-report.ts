@@ -22,7 +22,7 @@ import { z } from "zod";
 import { assertNoZip, redactZip, scrubZipValues } from "./envelope.js";
 import { contentClient, PORTAL, type Article, type ContentClient } from "./content-311.js";
 import { BOROUGHS, boardstatData } from "./district-tools.js";
-import { howToReport, REACH_311, splitProblems, stem, words } from "./how-to-report.js";
+import { AGENCY_DEPENDS, AGENCY_NOT_LISTED, howToReport, REACH_311, splitProblems, stem, words } from "./how-to-report.js";
 import { ASSISTANT_INSTRUCTION, assessDanger, BUILT_IN_911, BUILT_IN_911_READ, emergencyLead, GENERIC_911, SAFETY_LINE, SAFETY_LINE_SOURCE } from "./emergency.js";
 import { sodaClient, type SodaClient } from "./soda.js";
 import type { BoardStatData } from "./boardstat-data.js";
@@ -494,7 +494,7 @@ async function oneReport(said: string, match: Matched, args: DraftArgs, client: 
   if (!best) {
     placeholders.push("which problem this is");
     questions.push("Which 311 article fits? Try how_to_report with other words, or list_311_categories.");
-  } else if (!best.problem_type && best.report_actions.length) {
+  } else if (!best.problem_type && best.report_actions.length && !best.section_has_no_report_option) {
     questions.push(`Which of the article's report options fits? ${uniq(best.report_actions.map((x) => x.name ?? x.section)).join("; ")}.`);
   }
   if (suggested) questions.push(`Is it "${suggested}"? That is the closest of the City's 2024 Problem Detail options to their words.`);
@@ -584,9 +584,16 @@ async function oneReport(said: string, match: Matched, args: DraftArgs, client: 
           ka_number: best.ka_number,
           portal_url: best.portal_url,
           agency: best.agency,
+          // "see agencies" points here: which agency each report option goes to (bench loop 2,
+          // 2026-12-23: KA-02015 sends a broken elevator to DOB and a dirty one to HPD).
+          ...(best.agency === AGENCY_DEPENDS ? { agencies: agenciesByOption(best.report_actions) } : {}),
           problem_type: best.problem_type,
           confidence: best.confidence,
-          how: phoneOnly ? `${phoneOnly.how} Use the draft as notes for the call.` : "Open the article's page on 311 Online (portal_url) and use its report option, or use the NYC311 app, phone or text (how_to_reach_311).",
+          how: phoneOnly
+            ? `${phoneOnly.how} Use the draft as notes for the call.`
+            : best.section_has_no_report_option && best.matched_section
+              ? `Open the article's page on 311 Online (portal_url) and report from its "${best.matched_section.name}" part (its other report option is for a different problem), or use the NYC311 app, phone or text (how_to_reach_311).`
+              : "Open the article's page on 311 Online (portal_url) and use its report option, or use the NYC311 app, phone or text (how_to_reach_311).",
         }
       : null,
     ...(best ? {} : { no_match: match.no_match }),
@@ -616,6 +623,19 @@ async function oneReport(said: string, match: Matched, args: DraftArgs, client: 
     ...(best?.the_city_says_it_does_not.length ? { the_city_says_it_does_not: best.the_city_says_it_does_not } : {}),
     ...(best?.file_a_complaint && NOT_NOW.test(best.file_a_complaint) ? { the_city_says_right_now: best.file_a_complaint } : {}),
   };
+}
+
+/** Each agency with the report options that go to it, in the article's order. */
+function agenciesByOption(actions: { section: string; name: string | null; agency: string | null; problem: string | null }[]): { agency: string; report_options: string[] }[] {
+  const by = new Map<string, string[]>();
+  for (const x of actions) {
+    const agency = x.agency ?? AGENCY_NOT_LISTED;
+    const names = by.get(agency) ?? [];
+    const name = x.name ?? x.section;
+    if (!names.includes(name)) names.push(name);
+    by.set(agency, names);
+  }
+  return [...by.entries()].map(([agency, report_options]) => ({ agency, report_options }));
 }
 
 function finish<T>(value: T): T {

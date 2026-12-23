@@ -29,6 +29,29 @@ Found by two AI testers on the office test bench (bench loop 1, 2026-12-23).
   boundaries, and says the rebuilt report covers the city, a borough, a community district or a
   Council district, not only community districts.
 
+Found by the same testers retesting those fixes (bench loop 2, 2026-12-23).
+
+- `how_to_report` and `draft_311_report` sent a pothole to the cave-in report option, with the
+  cave-in timeline ("DOT is not responsible for the repair of any cave-ins"). The City's article
+  (KA-01093, Pothole or Cave-In on Street) has a Pothole Complaint section with its own "File a
+  Complaint" link, but the 311 API lists a report option only for its Cave-In Complaint
+  section, and the only option was used for every description. Now, when none of the person's
+  own words are in an option, and a section that is itself a way to report ("File a Complaint")
+  is named by their words, that section answers: its text, its "What Happens Next" (DOT fills
+  most potholes within 15 days), no `best_action` and no Problem Detail, and `no_best_action`
+  says the API's one option is for another section. The agency and problem type stay when the
+  article's options all share them (DOT, Street Condition). Any article built the same way is
+  handled the same way.
+- `how_to_report` with a big parent `category_id` (311-18, Transportation, 11 subcategories)
+  failed with HTTP 429: the loop 1 change read every subcategory, one request each, and ran into
+  the City's limit. A parent now reads at most 5 subcategories, the ones closest to the
+  description, and `searched.not_searched` names the rest. The 311 content client also waits out
+  a short Retry-After (5 seconds or less) up to three times, not once.
+- `draft_311_report` said the agency "depends on which report option fits; see agencies" but had
+  no `agencies` field. `report_at.agencies` now lists each agency with the report options that
+  go to it (KA-02015: Department of Buildings for a broken elevator, HPD for interior
+  maintenance).
+
 ## [1.5.0] - 2026-12-13
 
 ### Fixed
