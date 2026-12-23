@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+Found by two AI testers on the office test bench (bench loop 1, 2026-12-23).
+
+- `draft_311_report` no longer drops a five-digit house number. "12345 Main Street, Queens,
+  NY 11435" came out as "Main Street, Queens, NY": the ZIP code guard kept a five-digit number
+  only when the next word was in capitals, as the City writes a street ("10001 4 AVENUE").
+  It now also keeps one followed by a capitalized word ("12345 Main Street") or, in lower case,
+  by a street word within three words ("12345 main street"). The ZIP code is still left out.
+  The same guard runs on every answer, so every tool keeps such addresses now.
+- `how_to_report` with a parent `category_id` (such as 311-11, Housing & Buildings) searched
+  zero articles and said "No 311 article matched". Only categories with no subcategories hold
+  articles, so a parent now searches every subcategory under it. When a `category_id` gives
+  nothing to search, the answer says no articles could be searched, not that none matched.
+- `get_calendar` sent a date that does not exist (2026-02-30) to the City, which answered with
+  a 500 error that read like an outage. `date`, `from_date` and `to_date` are now checked first:
+  "Invalid date '2026-02-30': not a real calendar date." The district tools and the Local Law
+  47 reports already checked their dates.
+- `about_data` now lists `ll47_service_request_report` under the City Council district
+  boundaries, and says the rebuilt report covers the city, a borough, a community district or a
+  Council district, not only community districts.
+
 ## [1.5.0] - 2026-12-13
 
 ### Fixed

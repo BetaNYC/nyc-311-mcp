@@ -863,7 +863,7 @@
       "provenance": [
         "BetaNYC produced this. It is not an official record. Built from: 311 Service Requests from 2020 to Present, https://data.cityofnewyork.us/d/erm2-nwe9",
         "Built from BoardStat's nightly files (https://www.beta.nyc/boardstat/data/), which BetaNYC builds every night from NYC Open Data (see service-requests-by-district), downloaded once per BoardStat build.",
-        "Modified by BetaNYC: Uses BoardStat's district placement, then counts one community district's requests for a month and its fiscal year to date, by agency and problem type, in the shape of the former Charter § 1075 reports. Nothing before 2020-01-01; no ZIP codes."
+        "Modified by BetaNYC: Uses BoardStat's district placement, then counts the requests of the city, one borough, one community district or one City Council district for a month and its fiscal year to date, by agency and problem type, in the shape of the former Charter § 1075 reports. Nothing before 2020-01-01; no ZIP codes."
       ],
       "page": [
         {
@@ -880,7 +880,7 @@
       ],
       "spatial": {
         "@type": "Location",
-        "prefLabel": "New York City, by community district"
+        "prefLabel": "New York City: citywide, by borough, by community district and by City Council district (the monthly list of requests, cb_monthly_list, by community district only)"
       },
       "wasGeneratedBy": [
         {

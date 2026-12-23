@@ -1144,13 +1144,22 @@ export function fitsDanger(a: ArticleSummary, q: Pick<Query, "danger">): boolean
   return withWords.some((k) => k.terms.some((t) => own.has(stem(t))));
 }
 
+/** The categories under `c` that hold articles (those with no subcategories), or `c` itself if it has none. */
+function leavesUnder(c: Category, cats: Category[]): Category[] {
+  const children = cats.filter((x) => x.parent_id === c.id);
+  if (!children.length) return [c];
+  return children.flatMap((x) => leavesUnder(x, cats)).filter((x) => x.id !== "311-19"); // "A to Z" returns no articles
+}
+
 /** One description against 311's articles: route, score, read the best in full. */
 async function matchOne(q: Query, client: ContentClient, cats: Category[], used: Fetched<unknown>[], categoryId: string | undefined, limit: number): Promise<OneMatch> {
   let routed: Category[];
   if (categoryId) {
     const c = cats.find((x) => x.id === categoryId);
     if (!c) throw new Error(`311 has no category ${categoryId}. list_311_categories lists them.`);
-    routed = [c];
+    // Only categories with no subcategories hold articles. A parent (311-11 Housing &
+    // Buildings) searches every one under it, not zero articles (bench loop 1, 2026-12-23).
+    routed = leavesUnder(c, cats);
   } else {
     routed = routeCategories(q, cats);
   }
@@ -1334,7 +1343,9 @@ async function howToReportInner(args: z.infer<z.ZodObject<typeof HOW_SHAPE>>, cl
   const no_match = !noMatch
     ? null
     : {
-        message: "No 311 article matched this description well enough to suggest one. Try other words, browse with list_311_categories, or search 311 Online.",
+        message: !args.category_id || main.articlesScored
+          ? "No 311 article matched this description well enough to suggest one. Try other words, browse with list_311_categories, or search 311 Online."
+          : "No articles could be searched: the categories searched returned none. This does not mean 311 has no article for it. Leave out category_id, or pick another with list_311_categories.",
         portal_search_url: `${PORTAL}/search/?q=${encodeURIComponent(searchWords.join(" ") || "report a problem")}`,
         portal_search_note: "The search link carries the matched words, not your description, so no address goes into the link.",
       };
@@ -1463,7 +1474,7 @@ async function list311CategoriesInner(args: z.infer<z.ZodObject<typeof CATEGORIE
       categories: kids(null).map((c) => ({ id: c.id, name: c.name, description: c.description, ...(kids(c.id).length ? { subcategories: kids(c.id).map(brief) } : {}) })),
       count: cats.value.length,
       more: "This is a summary. Give a category_id: a category with subcategories lists them with their descriptions; one with none lists its articles, 20 at a time.",
-      note: "Only categories with no subcategories hold articles. Give one as category_id here to list its articles, or to how_to_report to search only it. \"A to Z\" (311-19) returns no articles through the API.",
+      note: "Only categories with no subcategories hold articles. Give one as category_id here to list its articles, or to how_to_report to search only it (a category with subcategories there searches all of them). \"A to Z\" (311-19) returns no articles through the API.",
       source: { ...source, fetched_at: cats.fetched_at },
       ...(cats.stale ? { stale: true as const, warning: cats.warning } : {}),
     });
@@ -1523,7 +1534,7 @@ export const REPORT_TOOLS = [
         borough: { type: "string", enum: [...BOROUGHS], description: "Optional. 311's articles are citywide, so this does not change the match; it is noted for the report." },
         ...DISTRICT_JSON,
         last_days: { type: "integer", minimum: 1, maximum: 3660, description: "With a district: count reports over the last N days of data (default 365)." },
-        category_id: { type: "string", description: "Search only this 311 category (an id from list_311_categories, e.g. '311-12' for Noise)." },
+        category_id: { type: "string", description: "Search only this 311 category (an id from list_311_categories, e.g. '311-12' for Noise). A category with subcategories searches every subcategory under it." },
         limit: { type: "integer", minimum: 1, maximum: 5, description: "How many articles to return (default 3)." },
       },
       required: ["description"],
