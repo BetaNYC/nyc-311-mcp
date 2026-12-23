@@ -135,7 +135,10 @@ test("the content client gives up after a few tries, and at once on a long Retry
 // ─── 3. draft_311_report lists the agencies its "see agencies" points to ──────
 
 test("draft_311_report: 'see agencies' comes with the agencies and which option goes where", async () => {
-  const out = await draft({ borough: "Queens", description: "There is no heat in my apartment and the elevator is broken", location: "12345 Main Street, Queens, NY 11435", when: "since yesterday" });
+  // Loop 3 (2026-12-23): "the elevator is broken" now picks DOB's Not Working option, so the
+  // elevator part of the loop 2 example no longer says "see agencies"; a description that
+  // names no problem still does.
+  const out = await draft({ borough: "Queens", description: "There is no heat in my apartment and a problem with the elevator", location: "12345 Main Street, Queens, NY 11435", when: "since yesterday" });
   for (const r of out.reports) {
     if (!/see agencies/.test(r.report_at?.agency ?? "")) continue;
     assert.ok(Array.isArray(r.report_at.agencies) && r.report_at.agencies.length > 1, JSON.stringify(r.report_at));

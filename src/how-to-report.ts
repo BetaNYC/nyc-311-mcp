@@ -841,22 +841,44 @@ export function agenciesNamedIn(text: string): string[] {
   return [...new Set(found.map((m) => `${m[1].trim().replace(/^The /, "").replace(/['’]s?$/, "")} (${m[2]})`))];
 }
 
-function scoreAction(q: Query, x: ContentAction, section: string, ignore: Set<string>): number {
+/**
+ * Words that say where, not what. When the place the person named already scored in full
+ * (PLACES), these words in the option's name do not score again: "the elevator in my building is
+ * broken" got HPD's "Dirty Elevator Residential Building" on the place three times over, for
+ * "building", "residential" and the place itself (bench loop 3, 2026-12-23).
+ */
+const PLACE_WORDS = new Set(["apartment", "residential", "residence", "building", "home", "house", "unit", "street", "sidewalk", "park", "beach", "playground", "school", "highway", "vacant", "lot", "property", "public", "private"].map(stem));
+/** Ways to say something does not work, and the option names that say so ("Not Working or Defective"). */
+const NOT_WORKING = /\b(not working|(is|are|was|were|has been|have been)n?'?t working|stopped working|(does|do|did|will|wo)n?'?t work|(does|do|did) not work|out of order|out of service|broken|broke( down)?|busted|defective|inoperable|not functioning|no funciona|descompuest[oa]|rot[oa])\b/;
+const NOT_WORKING_OPTION = /\b(not working|defective|out of order|out of service|broken|inoperable|not functioning)\b/i;
+/** A named place's weight, and a "does not work" option's for "broken" or "not working": as strong. */
+const PLACE_HIT = 6;
+
+/** How well an option fits: in all, and from the problem's words alone (which wins a tie). */
+function scoreAction(q: Query, x: ContentAction, section: string, ignore: Set<string>): { total: number; problem: number } {
   const s = stems(`${x.name ?? ""} ${x.problem_detail ?? ""} ${section}`);
-  let n = 0;
-  for (const [t, w] of q.terms) if (s.has(t) && !ignore.has(t)) n += w;
   // The place the person named decides between options split by place (PLACES).
   const where = `${x.name ?? ""} ${section}`;
   const said = PLACES.filter((p) => q.places.includes(p.id));
   const commonArea = /\bpublic area\b/i.test(where) && !/\b(hallway|lobby|stairs?|stairwell|public area|common area|basement|laundry)\b/.test(q.text);
   // "Street" is weaker: it is in many option names ("City Vehicle Parked on the Sidewalk").
   const hit = said.filter((p) => p.option.test(where));
-  if (hit.length) n += commonArea || hit.every((p) => p.id === "street") ? 3 : 6;
-  else if (said.length && said.every((p) => p.isPublic) && PLACES.find((p) => p.id === "home")!.option.test(where)) n -= 3;
+  let place = 0;
+  const strong = hit.length > 0 && !commonArea && !hit.every((p) => p.id === "street");
+  if (hit.length) place += strong ? PLACE_HIT : 3;
+  else if (said.length && said.every((p) => p.isPublic) && PLACES.find((p) => p.id === "home")!.option.test(where)) place -= 3;
+  let problem = 0;
+  for (const [t, w] of q.terms) {
+    if (!s.has(t) || ignore.has(t)) continue;
+    if (!PLACE_WORDS.has(t)) problem += w;
+    else if (!strong) place += w;
+  }
+  // "Broken", "not working", "out of order" are what an option named "Not Working" means.
+  if (NOT_WORKING.test(q.text) && NOT_WORKING_OPTION.test(`${x.name ?? ""} ${x.problem_detail ?? ""} ${section}`)) problem += PLACE_HIT;
   // An action for a narrower case ("City Vehicle Parked in front of a Fire Hydrant")
   // must not win on shared words when the question never said so.
-  for (const t of QUALIFIERS) if (s.has(t) && !q.terms.has(t)) n -= 3;
-  return n;
+  for (const t of QUALIFIERS) if (s.has(t) && !q.terms.has(t)) problem -= 3;
+  return { total: problem + place, problem };
 }
 const QUALIFIERS = ["city", "commercial", "intercity", "nycha", "loft", "government"];
 
@@ -891,23 +913,42 @@ export type Alternative = { rank: number; title: string; ka_number: string; port
 /** Words in many section and option names, which say nothing about which problem it is. */
 const SECTION_GENERIC = new Set(["complaint", "report", "request", "file", "problem", "issue", "information", "status", "check", "new", "york", "city", "nyc"].map((w) => stem(w)));
 
-function describeArticle(q: Query, a: Article, rank: number, score: number, hits: string[], confidence: string, categories: string[], fetched: Fetched<Article>) {
-  const actions = a.sections.flatMap((s) => s.actions.map((x) => ({ section: s.name, ...x })));
-  // The best action is the one whose name, detail or section shares the most words with
-  // the question. When the article's actions go to different problems, it must share a
-  // word that is not in the article's title (which every action shares); otherwise no
-  // action is picked and all are listed.
+export type SectionAction = ContentAction & { section: string };
+
+/**
+ * The report option whose name, detail or section shares the most words with the question,
+ * or null. When the article's options go to different problems, it must share a word that
+ * is not in the article's title (which every option shares); otherwise none is picked and
+ * all are listed.
+ */
+export function chooseAction(q: Query, a: Pick<Article, "title" | "sections">): SectionAction | null {
+  const actions: SectionAction[] = a.sections.flatMap((s) => s.actions.map((x) => ({ section: s.name, ...x })));
   const titleWords = stems(a.title);
   const distinct = new Set(actions.map((x) => `${x.agency}|${x.problem}`)).size;
-  let best: (typeof actions)[number] | null = null;
-  let bestScore = 0;
-  for (const x of actions) {
-    const sc = scoreAction(q, x, x.section, distinct > 1 ? titleWords : new Set());
-    if (sc > bestScore) {
-      best = x;
-      bestScore = sc;
-    }
+  const ignore = distinct > 1 ? titleWords : new Set<string>();
+  // Words in the option's name the person never said: on a tie, the narrower option ("in a
+  // Street Tree Bed" for "rats on the sidewalk") loses.
+  const unsaid = (x: SectionAction) => [...stems(`${x.name ?? ""} ${x.section}`)].filter((t) => !q.terms.has(t) && !ignore.has(t) && !SECTION_GENERIC.has(t)).length;
+  const scored = actions.map((x) => ({ x, ...scoreAction(q, x, x.section, ignore), unsaid: unsaid(x) }));
+  const better = (c: (typeof scored)[number], d: (typeof scored)[number]) => c.total - d.total || c.problem - d.problem || d.unsaid - c.unsaid;
+  let best: (typeof scored)[number] | null = null;
+  for (const c of scored) {
+    if (c.total <= 0) continue;
+    if (!best || better(c, best) > 0) best = c;
   }
+  if (!best) return null;
+  // Another agency's option exactly as good, on the problem's words too: neither is
+  // picked, and all are listed.
+  const b = best;
+  if (scored.some((c) => c !== b && c.x.agency !== b.x.agency && better(c, b) === 0)) return null;
+  return b.x;
+}
+
+function describeArticle(q: Query, a: Article, rank: number, score: number, hits: string[], confidence: string, categories: string[], fetched: Fetched<Article>) {
+  const actions = a.sections.flatMap((s) => s.actions.map((x) => ({ section: s.name, ...x })));
+  const titleWords = stems(a.title);
+  const distinct = new Set(actions.map((x) => `${x.agency}|${x.problem}`)).size;
+  let best: (typeof actions)[number] | null = chooseAction(q, a);
   // A report option for a venue the person did not name (Barbecuing's only option is for a
   // park or beach; a neighbor's grill is not in one) is never picked, and the answer says
   // so (beta test 2026-11-08). Venues only: a park, school or highway, not "street".
@@ -1022,12 +1063,22 @@ function describeArticle(q: Query, a: Article, rank: number, score: number, hits
     ...(sectionInstead ? { section_has_no_report_option: true as const } : {}),
     // Every report option, none left out (KA-02136 has 60): the person picks one.
     report_actions: actions,
-    what_happens_next: (bestSection && whatHappensNext(bestSection.text)) ?? whatHappensNext(all),
+    // Only text that is the chosen option's agency's, or no one agency's: never HPD's process
+    // for a DOB option, nor one agency's when none was picked (bench loop 3, 2026-12-23).
+    what_happens_next: (bestSection && whatHappensNext(bestSection.text)) ?? whatHappensNext(followUpText(a, best?.agency ?? (agencies.length === 1 ? agencies[0] : null))),
     file_a_complaint: (bestSection && fileAComplaint(bestSection.text)) ?? fileAComplaint(a.sections[0]?.text ?? ""),
     the_city_says_it_does_not: notHandled,
     ways_to_report: ways,
     article_fetched_at: fetched.fetched_at,
   };
+}
+
+/** The article's text from sections with no report option, or whose options all go to `agency`. */
+function followUpText(a: Article, agency: string | null): string {
+  return a.sections
+    .filter((s) => !s.actions.length || (agency !== null && s.actions.every((x) => x.agency === agency)))
+    .map((s) => s.text)
+    .join("\n");
 }
 
 // ─── reaching 311 (City text, read 2026-11-07) ────────────────────────────────
