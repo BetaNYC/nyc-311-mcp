@@ -1,4 +1,5 @@
 import { USER_AGENT } from "./version.js";
+import { assertRealIsoDate } from "./fiscal-year.js";
 
 export const BASE_URL = "https://api.nyc.gov/public/api";
 
@@ -316,6 +317,11 @@ export async function getCalendar(opts: {
   // (test/request-shape.test.mjs). Note: the shorter form suggested in #9,
   // `from = from ?? date ?? today`, is NOT equivalent: with only to_date set it
   // would start the range today instead of on to_date.
+  // A date that does not exist (2026-02-30) is refused here: the City answers it with a
+  // 500 that reads like an outage (bench loop 1, 2026-12-23).
+  if (opts.date !== undefined) assertRealIsoDate(opts.date, "date");
+  if (opts.fromDate !== undefined) assertRealIsoDate(opts.fromDate, "from_date");
+  if (opts.toDate !== undefined) assertRealIsoDate(opts.toDate, "to_date");
   const fromIso = opts.fromDate ?? opts.date ?? opts.toDate ?? todayIso();
   const toIso = opts.toDate ?? opts.date ?? fromIso;
 

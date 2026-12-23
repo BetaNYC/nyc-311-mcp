@@ -29,7 +29,7 @@
 //     Agency, Problem?, ProblemDetail? }] }] }] }.
 //
 // Politeness (engineering standards §6): one request at a time, at least 1 s between
-// request starts, a 30 s timeout, one retry on 429/503 honoring Retry-After, a
+// request starts, a 30 s timeout, a retry on 429/503 honoring Retry-After (up to three when it asks for 5 s or less), a
 // User-Agent naming this package, and a disk cache: categories, article lists and
 // articles change rarely, so each is kept 7 days, and an older copy answers (marked
 // stale) when the API cannot be reached.
@@ -103,6 +103,8 @@ export type ContentClientOptions = {
 };
 
 const DAY = 24 * 60 * 60 * 1000;
+/** A Retry-After this short is waited out more than once (see get). */
+const SHORT_RETRY_MS = 5_000;
 
 export class ContentClient {
   private readonly base: string;
@@ -281,8 +283,11 @@ export class ContentClient {
             throw new Error("The City's 311 API sent an answer that could not be read (it was not JSON). Try again in a minute.");
           }
         }
-        if ((res.status === 429 || res.status === 503) && attempt === 1) {
-          const wait = retryAfterMs(res.headers.get("retry-after"));
+        // A short Retry-After (a few seconds) is waited out up to three times: a search of
+        // a parent category asks for several lists in a row, and the City's limit asked
+        // for one second twice running (bench loop 2, 2026-12-23). A longer one, once.
+        const wait = retryAfterMs(res.headers.get("retry-after"));
+        if ((res.status === 429 || res.status === 503) && (attempt === 1 || (attempt <= 3 && wait <= SHORT_RETRY_MS))) {
           this.log("content_311_retry", { path: pathname, status: res.status, wait_ms: wait });
           await this.sleep(wait);
           continue;

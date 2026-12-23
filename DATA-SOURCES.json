@@ -334,7 +334,7 @@
           "counted",
           "reshaped"
         ],
-        "detail": "Uses BoardStat's district placement, then counts one community district's requests for a month and its fiscal year to date, by agency and problem type, in the shape of the former Charter \u00a7 1075 reports. Nothing before 2020-01-01; no ZIP codes."
+        "detail": "Uses BoardStat's district placement, then counts the requests of the city, one borough, one community district or one City Council district for a month and its fiscal year to date, by agency and problem type, in the shape of the former Charter \u00a7 1075 reports. Nothing before 2020-01-01; no ZIP codes."
       },
       "verify_at": "https://data.cityofnewyork.us/d/erm2-nwe9",
       "freshness": {
@@ -345,7 +345,7 @@
       "coverage": {
         "start": "2020-01-01",
         "end": null,
-        "geography": "New York City, by community district",
+        "geography": "New York City: citywide, by borough, by community district and by City Council district (the monthly list of requests, cb_monthly_list, by community district only)",
         "known_gaps": [
           "Nothing before 2020-01-01 is included; the law counted from April 1, 2004.",
           "ZIP codes are left out by decision."
@@ -482,6 +482,7 @@
         "find_requests",
         "boardstat_link",
         "boardstat_status",
+        "ll47_service_request_report",
         "how_to_report"
       ],
       "caveats": [

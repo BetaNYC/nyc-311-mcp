@@ -78,7 +78,7 @@ const ZIP_KEY = /zip/i;
 // standing alone that follow a state ("NY 10010"), a borough or "New York"
 // ("Brooklyn 11201"), or the word ZIP ("zip code 10010", "Zip: 11222") — or that are
 // anything other than a house number. A house number starts an address: it is followed
-// by the street in the City's capitals ("10001 4 AVENUE"), so it is kept.
+// by a street ("10001 4 AVENUE", "12345 Main Street"), so it is kept.
 // Found in City data: agency boilerplate "…, New York, NY 10010." in resolution text,
 // and junk addresses such as "730 11363".
 const ZIP_IN_TEXT = /(?<![\d-])(\d{5})(?:-\d{4})?(?![\d-])/g;
@@ -90,8 +90,13 @@ const ZIP_CONTEXT_BEFORE = new RegExp(
   ].join("|"),
   "i"
 );
-// The next word in capitals, as the City writes a street: "4 AVENUE", "WEST 42 STREET".
-const STREET_AFTER = /^\s+[A-Z0-9][A-Z0-9'&.-]*(?=\s|$)/;
+// The next word starts a street: in capitals, as the City writes one ("4 AVENUE", "WEST 42
+// STREET"); capitalized, as a person types one ("12345 Main Street", "10001 W 4 St"); or, in
+// lower case, a street word within the next three words ("12345 main street"). Bench loop 1
+// (2026-12-23): "12345 Main Street, Queens, NY 11435" lost its house number along with the ZIP.
+const STREET_AFTER = /^\s+[A-Z0-9][A-Za-z0-9'&.-]*(?=[\s,]|$)/;
+const STREET_WORD_AFTER =
+  /^\s+(?:[a-z0-9'&.-]+\s+){0,2}(?:street|st|avenue|ave|av|road|rd|boulevard|blvd|place|pl|drive|dr|lane|ln|parkway|pkwy|court|ct|terrace|ter|way|broadway|plaza|highway|hwy|turnpike|tpke|expressway|expy)\b/i;
 // A quantity, not a ZIP code: a unit after it ("30000 ms", "12345 requests"), a dollar sign
 // before it, or a decimal point on either side. Only when no state, borough or "ZIP" comes
 // first: "Brooklyn" then five digits then "requests" is still a ZIP code. Beta retest 2 (2026-11-09): our own
@@ -111,7 +116,7 @@ function zipSpans(text: string): Array<[number, number]> {
       spans.push([start, end]);
       continue;
     }
-    const houseNumber = STREET_AFTER.test(text.slice(end));
+    const houseNumber = STREET_AFTER.test(text.slice(end)) || STREET_WORD_AFTER.test(text.slice(end));
     const quantity = UNIT_AFTER.test(text.slice(end)) || MONEY_BEFORE.test(text.slice(Math.max(0, start - 4), start)) || DECIMAL_AROUND(text, start, end);
     if (!houseNumber && !quantity) spans.push([start, end]);
   }

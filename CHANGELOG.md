@@ -5,6 +5,74 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+Found by two AI testers on the office test bench (bench loop 1, 2026-12-23).
+
+- `draft_311_report` no longer drops a five-digit house number. "12345 Main Street, Queens,
+  NY 11435" came out as "Main Street, Queens, NY": the ZIP code guard kept a five-digit number
+  only when the next word was in capitals, as the City writes a street ("10001 4 AVENUE").
+  It now also keeps one followed by a capitalized word ("12345 Main Street") or, in lower case,
+  by a street word within three words ("12345 main street"). The ZIP code is still left out.
+  The same guard runs on every answer, so every tool keeps such addresses now.
+- `how_to_report` with a parent `category_id` (such as 311-11, Housing & Buildings) searched
+  zero articles and said "No 311 article matched". Only categories with no subcategories hold
+  articles, so a parent now searches every subcategory under it. When a `category_id` gives
+  nothing to search, the answer says no articles could be searched, not that none matched.
+- `get_calendar` sent a date that does not exist (2026-02-30) to the City, which answered with
+  a 500 error that read like an outage. `date`, `from_date` and `to_date` are now checked first:
+  "Invalid date '2026-02-30': not a real calendar date." The district tools and the Local Law
+  47 reports already checked their dates.
+- `about_data` now lists `ll47_service_request_report` under the City Council district
+  boundaries, and says the rebuilt report covers the city, a borough, a community district or a
+  Council district, not only community districts.
+
+Found by the same testers retesting those fixes (bench loop 2, 2026-12-23).
+
+- `how_to_report` and `draft_311_report` sent a pothole to the cave-in report option, with the
+  cave-in timeline ("DOT is not responsible for the repair of any cave-ins"). The City's article
+  (KA-01093, Pothole or Cave-In on Street) has a Pothole Complaint section with its own "File a
+  Complaint" link, but the 311 API lists a report option only for its Cave-In Complaint
+  section, and the only option was used for every description. Now, when none of the person's
+  own words are in an option, and a section that is itself a way to report ("File a Complaint")
+  is named by their words, that section answers: its text, its "What Happens Next" (DOT fills
+  most potholes within 15 days), no `best_action` and no Problem Detail, and `no_best_action`
+  says the API's one option is for another section. The agency and problem type stay when the
+  article's options all share them (DOT, Street Condition). Any article built the same way is
+  handled the same way.
+- `how_to_report` with a big parent `category_id` (311-18, Transportation, 11 subcategories)
+  failed with HTTP 429: the loop 1 change read every subcategory, one request each, and ran into
+  the City's limit. A parent now reads at most 5 subcategories, the ones closest to the
+  description, and `searched.not_searched` names the rest. The 311 content client also waits out
+  a short Retry-After (5 seconds or less) up to three times, not once.
+- `draft_311_report` said the agency "depends on which report option fits; see agencies" but had
+  no `agencies` field. `report_at.agencies` now lists each agency with the report options that
+  go to it (KA-02015: Department of Buildings for a broken elevator, HPD for interior
+  maintenance).
+
+Found by the same testers in the last round (bench loop 3, 2026-12-23).
+
+- `how_to_report` and `draft_311_report` sent "the elevator in my building is broken" (or "is
+  not working") to HPD's "Dirty Elevator Residential Building" option, rated strong. KA-02015
+  gives an elevator that does not work to the Department of Buildings ("Elevator or Escalator
+  Not Working or Defective"). The place the person named counted three times for the HPD
+  option (the place, and the words "residential" and "building"), and "broken" or "not
+  working" counted for nothing. Now a named place counts once; "broken", "not working", "out
+  of order" and the like match an option that says "Not Working", "Defective" or "Broken" as
+  strongly as a named place; on a tie the problem's words win, then the option with fewer
+  words the person never said ("rats on the sidewalk" is not "in a Street Tree Bed"). When
+  two agencies' options are still tied, neither is picked and both are listed. A dirty
+  elevator still goes to HPD. "Stuck" and "will not move" count as not
+  working too, and when only "my building" matches ("a problem with the elevator in my
+  building"), both agencies are listed and neither is picked.
+- `what_happens_next` (and the draft's `from_the_article`) could quote one agency's process
+  for another agency's option: DOB's section has no "What Happens Next", so the first one in
+  the article, HPD's, was used. It now comes only from the chosen option's own agency, or from
+  a section with no report option; with no option chosen and several agencies, from no one
+  agency's section.
+
 ## [1.5.0] - 2026-12-13
 
 ### Fixed
