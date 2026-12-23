@@ -19,6 +19,11 @@
      "description": "Range end, YYYY-MM-DD"
     }
    }
+  },
+  "annotations": {
+   "title": "Get calendar",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -43,6 +48,11 @@
    "required": [
     "type"
    ]
+  },
+  "annotations": {
+   "title": "Get status",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -60,11 +70,16 @@
    "required": [
     "sr_number"
    ]
+  },
+  "annotations": {
+   "title": "Get service request",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
   "name": "get_service_request_list",
-  "description": "Look up several 311 service requests by their 311 numbers in one call. Each comes back as in get_service_request, with its plain_language block; numbers the API did not find are listed in not_found (the API leaves them out without an error).",
+  "description": "Look up several 311 service requests by their 311 numbers in one call. Each comes back as in get_service_request, with its plain_language block; numbers the API did not find are listed in not_found (the API leaves them out without an error). Duplicates are dropped; the server sends 20 at a time, one batch after another, for at most 45 seconds. A failed batch, a 429 or running out of time stops it: the answer keeps what was found and lists not_looked_up.",
   "inputSchema": {
    "type": "object",
    "additionalProperties": false,
@@ -75,12 +90,17 @@
       "type": "string"
      },
      "minItems": 1,
-     "description": "Array of service request numbers, e.g. ['311-17323508', '311-17323514']"
+     "description": "Service request numbers, up to 200 different ones, e.g. ['311-17323508', '311-17323514']"
     }
    },
    "required": [
     "sr_numbers"
    ]
+  },
+  "annotations": {
+   "title": "Get service request list",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -109,6 +129,11 @@
    "required": [
     "address"
    ]
+  },
+  "annotations": {
+   "title": "Find district",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -160,6 +185,11 @@
      "description": "Rows to list (default 10)."
     }
    }
+  },
+  "annotations": {
+   "title": "District summary",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -223,6 +253,11 @@
      "description": "Rows to list (default 10)."
     }
    }
+  },
+  "annotations": {
+   "title": "Top problems",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -298,6 +333,11 @@
    "required": [
     "problem"
    ]
+  },
+  "annotations": {
+   "title": "Problem trend",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -367,6 +407,11 @@
      "description": "Rows to list (default 25)."
     }
    }
+  },
+  "annotations": {
+   "title": "Agency response",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -440,6 +485,11 @@
      "description": "Rows to list (default 25)."
     }
    }
+  },
+  "annotations": {
+   "title": "Still open",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -521,6 +571,11 @@
      "description": "Rows to list (default 15)."
     }
    }
+  },
+  "annotations": {
+   "title": "Top addresses",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -607,6 +662,11 @@
    "required": [
     "address"
    ]
+  },
+  "annotations": {
+   "title": "Address history",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -704,6 +764,11 @@
      "description": "For the next page, next_page.data_as_of; a page from a newer build is refused."
     }
    }
+  },
+  "annotations": {
+   "title": "Find requests",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -779,6 +844,11 @@
      "description": "'not_closed' = any status but Closed."
     }
    }
+  },
+  "annotations": {
+   "title": "BoardStat link",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -788,6 +858,11 @@
    "type": "object",
    "additionalProperties": false,
    "properties": {}
+  },
+  "annotations": {
+   "title": "BoardStat status",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -853,6 +928,11 @@
      "description": "How many categories and category-agency rows (with by_district: districts) to list (default 50)."
     }
    }
+  },
+  "annotations": {
+   "title": "Local Law 47 service request report",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -880,6 +960,11 @@
      "description": "How many topics to list (default 50)."
     }
    }
+  },
+  "annotations": {
+   "title": "Local Law 47 directory assistance report",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -937,6 +1022,11 @@
    "required": [
     "community_district"
    ]
+  },
+  "annotations": {
+   "title": "Community board monthly list",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -985,7 +1075,7 @@
     },
     "category_id": {
      "type": "string",
-     "description": "Search only this 311 category (an id from list_311_categories, e.g. '311-12' for Noise)."
+     "description": "Search only this 311 category (an id from list_311_categories, e.g. '311-12' for Noise). A category with subcategories searches up to 5 of the subcategories under it, the closest to the description; searched.not_searched names the rest."
     },
     "limit": {
      "type": "integer",
@@ -997,6 +1087,11 @@
    "required": [
     "description"
    ]
+  },
+  "annotations": {
+   "title": "How to report",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -1016,6 +1111,11 @@
      "description": "Articles to skip (20 per page); next_page.offset."
     }
    }
+  },
+  "annotations": {
+   "title": "List 311 categories",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -1088,6 +1188,11 @@
    "required": [
     "description"
    ]
+  },
+  "annotations": {
+   "title": "Draft 311 report",
+   "readOnlyHint": true,
+   "openWorldHint": true
   }
  },
  {
@@ -1429,7 +1534,8 @@
  },
  {
   "name": "about_data",
-  "description": "Where this server's data comes from and how far to trust it. For each kind of data: who publishes it and a link, whether it is an official record or BetaNYC's curation, how it was gathered, what BetaNYC changed (for example cleaned, address-matched, merged or counted), how current it is on this server, what it covers and what is missing, the terms of use and the credit line to print, where to check a figure at the official source, where to report an error (to the publisher, or in this server), which tools use it, and corrections that touched it. Call it whenever someone asks where an answer comes from, how current or accurate it is, or how to check or cite it. topic narrows it to one kind of data, or to the data behind one tool (give the tool's name). For who built this server, use about_betanyc. Topics on this server: calendar-and-status, service-request-lookup, 311-articles, built-in-911-lines, service-requests-by-district, ll47-service-request-reports, community-district-boundaries, council-district-boundaries, call-center-inquiries, service-level-agreements.",
+  "title": "Where this server's data comes from",
+  "description": "Where this server's data comes from and how far to trust it. For each kind of data: who publishes it and a link, whether it is an official record (only data its publisher published and BetaNYC did not modify is; data BetaNYC modified or produced is not), how it was gathered, what BetaNYC did to it (for example cleaned it, matched it to addresses, joined it with other data, or counted it), how current it is on this server, what it covers and what is missing, the terms of use and the credit line to print, where to check a figure at the official record, where to report an error (to BetaNYC when BetaNYC modified or produced the data, to the publisher for the original records, and to this server's issues for a bug), which tools use it, and corrections that touched it. Call it whenever someone asks where an answer comes from, how current or accurate it is, or how to check or cite it. topic narrows it to one kind of data, or to the data behind one tool (give the tool's name). For who built this server, use about_betanyc. Topics on this server: calendar-and-status, service-request-lookup, 311-articles, built-in-911-lines, service-requests-by-district, ll47-service-request-reports, community-district-boundaries, council-district-boundaries, call-center-inquiries, service-level-agreements.",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -1439,6 +1545,385 @@
     }
    },
    "additionalProperties": false
+  },
+  "outputSchema": {
+   "type": "object",
+   "properties": {
+    "server": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "version": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "version"
+     ]
+    },
+    "source_file": {
+     "type": "string",
+     "description": "DATA-SOURCES.json on GitHub"
+    },
+    "topic": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "topics": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "sources": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "topic": {
+        "type": "string"
+       },
+       "title": {
+        "type": "string"
+       },
+       "what": {
+        "type": "string"
+       },
+       "source": {
+        "type": "string"
+       },
+       "publisher": {
+        "type": "string"
+       },
+       "source_url": {
+        "type": "string"
+       },
+       "official": {
+        "type": "boolean",
+        "description": "The source is an official publisher's record (false: BetaNYC produced it)"
+       },
+       "figures_official": {
+        "type": "boolean",
+        "description": "True only when the source is official and BetaNYC did not modify it. False means this copy is not the official record, because BetaNYC modified it or produced it"
+       },
+       "how_gathered": {
+        "type": "string"
+       },
+       "changed_by_betanyc": {
+        "type": "object",
+        "properties": {
+         "changed": {
+          "type": "boolean"
+         },
+         "steps": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "detail": {
+          "type": [
+           "string",
+           "null"
+          ]
+         }
+        },
+        "required": [
+         "changed",
+         "steps",
+         "detail"
+        ]
+       },
+       "as_of": {
+        "type": "string",
+        "description": "How current this data is on this server"
+       },
+       "as_of_status": {
+        "type": "string",
+        "enum": [
+         "live",
+         "read",
+         "copied",
+         "not-fetched",
+         "unavailable",
+         "unreadable"
+        ],
+        "description": "read: a checked date from this server. unavailable: none given. unreadable: given, but not a usable date"
+       },
+       "update_frequency": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "coverage": {
+        "type": "object",
+        "properties": {
+         "start": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "end": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "geography": {
+          "type": "string"
+         },
+         "known_gaps": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        },
+        "required": [
+         "start",
+         "end",
+         "geography",
+         "known_gaps"
+        ]
+       },
+       "terms": {
+        "type": "object",
+        "properties": {
+         "license_name": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "license_url": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "terms_url": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "credit_line": {
+          "type": [
+           "string",
+           "null"
+          ]
+         }
+        },
+        "required": [
+         "license_name",
+         "license_url",
+         "terms_url",
+         "credit_line"
+        ]
+       },
+       "verify_at": {
+        "type": "string"
+       },
+       "report_errors": {
+        "type": "object",
+        "properties": {
+         "in_the_data": {
+          "type": "string",
+          "description": "The publisher's page for data errors"
+         },
+         "in_the_data_email": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "in_the_data_name": {
+          "type": "string",
+          "description": "Who handles reports at in_the_data: the publisher, the organization named in the file when someone else runs the route (for example a city's open data team), or BetaNYC"
+         },
+         "in_the_data_handled_by": {
+          "type": "string",
+          "enum": [
+           "publisher",
+           "betanyc"
+          ],
+          "description": "Who fixes errors at in_the_data: the publisher, or BetaNYC when the route is BetaNYC's own"
+         },
+         "in_these_figures": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "When BetaNYC modified or produced the data: where to report an error in it to BetaNYC (this server's issues). Null for data its publisher published and BetaNYC did not modify"
+         },
+         "in_this_server": {
+          "type": "string",
+          "description": "This server's GitHub issues"
+         }
+        },
+        "required": [
+         "in_the_data",
+         "in_the_data_email",
+         "in_the_data_name",
+         "in_the_data_handled_by",
+         "in_these_figures",
+         "in_this_server"
+        ]
+       },
+       "tools": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "caveats": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "corrections": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "date": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "title": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "url": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "date",
+          "title",
+          "url"
+         ]
+        }
+       }
+      },
+      "required": [
+       "topic",
+       "title",
+       "what",
+       "source",
+       "publisher",
+       "source_url",
+       "official",
+       "figures_official",
+       "how_gathered",
+       "changed_by_betanyc",
+       "as_of",
+       "as_of_status",
+       "update_frequency",
+       "coverage",
+       "terms",
+       "verify_at",
+       "report_errors",
+       "tools",
+       "caveats",
+       "corrections"
+      ]
+     }
+    },
+    "catalog": {
+     "type": "object",
+     "properties": {
+      "data_json": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "croissant_json": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     },
+     "required": [
+      "data_json",
+      "croissant_json"
+     ]
+    },
+    "who_built_this": {
+     "type": "string",
+     "description": "Call about_betanyc for who built this server"
+    },
+    "contact_email": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "BetaNYC's monitored address for questions and error reports about this data, from DATA-SOURCES.json. Null when the file names none yet"
+    },
+    "left_out": {
+     "type": "array",
+     "description": "Sources in the file that this server cannot show, and why",
+     "items": {
+      "type": "object",
+      "properties": {
+       "topic": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "reason": {
+        "type": "string",
+        "enum": [
+         "newer-feature",
+         "errors"
+        ]
+       }
+      },
+      "required": [
+       "topic",
+       "reason"
+      ]
+     }
+    },
+    "note": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "server",
+    "source_file",
+    "topic",
+    "topics",
+    "sources",
+    "catalog",
+    "who_built_this",
+    "contact_email",
+    "left_out",
+    "note"
+   ]
+  },
+  "annotations": {
+   "title": "Where this server's data comes from",
+   "readOnlyHint": true,
+   "openWorldHint": false
   }
  }
 ]

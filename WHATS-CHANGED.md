@@ -7,6 +7,15 @@ This page lists the changes to nyc-311-mcp that a reader would notice: new tools
 
 To report a bug in this server or ask for a new feature, [open an issue on GitHub](https://github.com/BetaNYC/nyc-311-mcp/issues).
 
+## 2026-12-23: Right house numbers in drafts, and clearer answers on categories and dates
+
+- **Tags:** MCP, Correction
+- **What changed:** A drafted 311 report no longer drops a five-digit house number. "12345 Main Street, Queens, NY 11435" used to come out as "Main Street, Queens, NY", without the building number; the ZIP code is still left out, but the house number stays. A broken elevator now goes to the Department of Buildings, not to the housing agency's complaint about a dirty elevator. Asking about a pothole now gives the City's pothole steps and its 15-day timeline, not the cave-in ones. Asking how to report a problem within a broad 311 topic, such as Housing & Buildings, now searches the smaller topics under it instead of finding nothing. It searches the five closest to your description and names the others. If the topic gives nothing to search, the answer says so instead of saying no article matched. A drafted report that says the agency depends on the option now lists which agency takes which option. Asking for the 311 calendar on a date that does not exist, such as February 30, now says the date is not real instead of showing an error from the City's servers. Answers about where the data comes from now say the rebuilt monthly 311 report also covers boroughs and Council districts.
+- **If you used the old numbers:** If you filed a report from a draft for an address with a five-digit house number, check that the report has the number. If a draft sent a broken elevator to the housing agency, report it to the Department of Buildings.
+- **Who it affects:** Anyone who drafts 311 reports or asks how to report a problem.
+- **MCP version:** [nyc-311-mcp 1.6.0](CHANGELOG.md#160---2026-12-23)
+- **More detail:** [The issue](https://github.com/BetaNYC/nyc-311-mcp/issues/67) · [Release notes](CHANGELOG.md#160---2026-12-23)
+
 ## 2026-12-13: Needs Node 22.13 or newer
 
 - **Tags:** MCP

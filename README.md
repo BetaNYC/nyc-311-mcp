@@ -14,9 +14,22 @@ Built by [BetaNYC](https://beta.nyc). Free and open source.
 > answers from City data; they may contain errors. Check the City's 311 page before you
 > report. If this is an emergency, or if you think this is an emergency, call 911."
 
-## What's new in 1.5.0
+## What's new in 1.6.0
 
-Version 1.5.0 still has **24** tools. Two things changed.
+Version 1.6.0 still has **24** tools. It fixes wrong answers about where and how to report.
+
+- **House numbers stay in drafts.** `draft_311_report` dropped a five-digit house number, taking
+  it for a ZIP code. It now keeps the house number and still leaves out the ZIP code.
+- **Broken elevators go to the right agency.** They go to the Department of Buildings, not to the
+  housing agency's dirty-elevator complaint. A pothole gets the City's pothole steps and
+  15-day timeline, not the cave-in ones.
+- **Broad topics work.** `how_to_report` with a broad topic, such as Housing & Buildings, now
+  searches the smaller topics under it and names any it did not search.
+- **Dates that do not exist** are refused before the City is asked.
+
+## What was new in 1.5.0
+
+Version 1.5.0 also has **24** tools. Two things changed.
 
 - **A JSON answer is valid JSON on its own.** Tools that answer in JSON used to end the text
   with the 911 sentence, so a program that reads JSON strictly could not parse it. The
