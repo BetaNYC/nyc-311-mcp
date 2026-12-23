@@ -849,7 +849,7 @@ export function agenciesNamedIn(text: string): string[] {
  */
 const PLACE_WORDS = new Set(["apartment", "residential", "residence", "building", "home", "house", "unit", "street", "sidewalk", "park", "beach", "playground", "school", "highway", "vacant", "lot", "property", "public", "private"].map(stem));
 /** Ways to say something does not work, and the option names that say so ("Not Working or Defective"). */
-const NOT_WORKING = /\b(not working|(is|are|was|were|has been|have been)n?'?t working|stopped working|(does|do|did|will|wo)n?'?t work|(does|do|did) not work|out of order|out of service|broken|broke( down)?|busted|defective|inoperable|not functioning|no funciona|descompuest[oa]|rot[oa])\b/;
+const NOT_WORKING = /\b(not working|(is|are|was|were|has been|have been)n?'?t working|stopped working|(does|do|did|will|wo)n?'?t work|(does|do|did) not work|out of order|out of service|broken|broke( down)?|busted|defective|inoperable|not functioning|stuck|(will not|wo n'?t|won'?t) (move|open|start|turn on)|no funciona|descompuest[oa]|rot[oa])\b/;
 const NOT_WORKING_OPTION = /\b(not working|defective|out of order|out of service|broken|inoperable|not functioning)\b/i;
 /** A named place's weight, and a "does not work" option's for "broken" or "not working": as strong. */
 const PLACE_HIT = 6;
@@ -941,6 +941,12 @@ export function chooseAction(q: Query, a: Pick<Article, "title" | "sections">): 
   // picked, and all are listed.
   const b = best;
   if (scored.some((c) => c !== b && c.x.agency !== b.x.agency && better(c, b) === 0)) return null;
+  // Picked on "my building" or "my apartment" alone, while another agency's option that names no
+  // place fits the problem just as well: "a problem with the elevator in my building" is DOB's or
+  // HPD's. List both. A public place does decide the agency (graffiti in a park, on a highway).
+  const homeOnly = q.places.length > 0 && q.places.every((id) => id === "home");
+  const noPlace = (x: SectionAction) => !/\bbasement\b/i.test(x.section) && !PLACES.some((p) => p.option.test(`${x.name ?? ""} ${x.section}`));
+  if (homeOnly && b.problem <= 0 && scored.some((c) => c.x.agency !== b.x.agency && c.problem === b.problem && noPlace(c.x))) return null;
   return b.x;
 }
 

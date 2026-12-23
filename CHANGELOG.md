@@ -64,7 +64,9 @@ Found by the same testers in the last round (bench loop 3, 2026-12-23).
   strongly as a named place; on a tie the problem's words win, then the option with fewer
   words the person never said ("rats on the sidewalk" is not "in a Street Tree Bed"). When
   two agencies' options are still tied, neither is picked and both are listed. A dirty
-  elevator still goes to HPD.
+  elevator still goes to HPD. "Stuck" and "will not move" count as not
+  working too, and when only "my building" matches ("a problem with the elevator in my
+  building"), both agencies are listed and neither is picked.
 - `what_happens_next` (and the draft's `from_the_article`) could quote one agency's process
   for another agency's option: DOB's section has no "What Happens Next", so the first one in
   the article, HPD's, was used. It now comes only from the chosen option's own agency, or from

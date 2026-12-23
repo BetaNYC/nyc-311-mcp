@@ -108,3 +108,14 @@ test("draft_311_report: no heat and a broken elevator, two drafts, the elevator 
   const heat = out.reports.find((r) => r.report_at?.ka_number !== "KA-02015");
   assert.equal(heat.report_at.agency, HPD);
 });
+
+test("a place alone never picks one agency over another that fits the problem as well", async () => {
+  const { client } = await fixtureContent();
+  const a = (await client.article("KA-02015")).value;
+  // Nothing here says dirty or broken: DOB's and HPD's options are both listed, neither picked.
+  assert.equal(chooseAction(parseQuery("a problem with the elevator in my building"), a), null);
+  for (const d of ["elevator stuck in my building", "the elevator will not move"]) assert.equal(chooseAction(parseQuery(d), a)?.agency, DOB, d);
+  // Options split by place still go by place.
+  const rats = (await client.article("KA-01107")).value;
+  assert.match(chooseAction(parseQuery("rats in the park"), rats)?.agency ?? "", /Parks/);
+});
