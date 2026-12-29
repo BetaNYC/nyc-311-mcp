@@ -9,7 +9,7 @@ import { SERVER_INSTRUCTIONS } from "../dist/instructions.js";
 
 function initialize() {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ["dist/index.js"], { stdio: ["pipe", "pipe", "ignore"] });
+    const child = spawn(process.execPath, ["dist/index.js"], { env: { ...process.env, BETANYC_NOTICES: "off" }, stdio: ["pipe", "pipe", "ignore"] });
     let buf = "";
     const timer = setTimeout(() => { child.kill(); reject(new Error("no initialize answer")); }, 10_000);
     child.stdout.on("data", (d) => {

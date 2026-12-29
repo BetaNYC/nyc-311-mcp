@@ -7,6 +7,14 @@ This page lists the changes to nyc-311-mcp that a reader would notice: new tools
 
 To report a bug in this server or ask for a new feature, [open an issue on GitHub](https://github.com/BetaNYC/nyc-311-mcp/issues).
 
+## Unreleased: The server can show short notes from BetaNYC
+
+- **Tags:** MCP
+- **What changed:** This tool can show short notes from BetaNYC. Urgent notes tell you when a data source is down, when maintenance is planned, or when there is a newer version. We recommend keeping these on. Without them, you may not know an answer is out of date. News notes are limited. They share BetaNYC events and calls to take part, like NYC Open Data Week. To turn off news, set BETANYC_NOTICES to "urgent". To turn off everything, set it to "off". The tool only downloads our list of notes. It never sends us your question.
+- **Who it affects:** Anyone who runs this server on their own computer.
+- **MCP version:** [nyc-311-mcp 1.7.0](CHANGELOG.md)
+- **More detail:** [How the notes work](README.md#notes-from-betanyc)
+
 ## 2026-12-23: Right house numbers in drafts, and clearer answers on categories and dates
 
 - **Tags:** MCP, Correction

@@ -176,7 +176,7 @@ test("over stdio, the SDK client accepts about_data for two topics against its o
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: ["dist/index.js"],
-    env: { ...process.env, NYC_311_MCP_CACHE_DIR: cache },
+    env: { ...process.env, NYC_311_MCP_CACHE_DIR: cache, BETANYC_NOTICES: "off" },
     stderr: "ignore",
   });
   const client = new Client({ name: "about-data-test", version: "0" });
@@ -234,7 +234,7 @@ test("over stdio, a server started with no NYC_311_API_KEY says so in about_data
   const env = { ...process.env, NYC_311_MCP_CACHE_DIR: cache };
   delete env.NYC_311_API_KEY;
   const client = new Client({ name: "about-data-test", version: "0" });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: ["dist/index.js"], env, stderr: "ignore" }));
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: ["dist/index.js"], env: { ...env, BETANYC_NOTICES: "off" }, stderr: "ignore" }));
   try {
     const r = await client.callTool({ name: "about_data", arguments: { topic: "get_calendar" } });
     assert.equal(r.structuredContent.sources[0].as_of_status, "unavailable");
