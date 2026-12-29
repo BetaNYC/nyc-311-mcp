@@ -176,7 +176,7 @@ test("over stdio, the SDK client accepts about_data for two topics against its o
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: ["dist/index.js"],
-    env: { BETANYC_NOTICES: "off", ...process.env, NYC_311_MCP_CACHE_DIR: cache },
+    env: { ...process.env, NYC_311_MCP_CACHE_DIR: cache, BETANYC_NOTICES: "off" },
     stderr: "ignore",
   });
   const client = new Client({ name: "about-data-test", version: "0" });
