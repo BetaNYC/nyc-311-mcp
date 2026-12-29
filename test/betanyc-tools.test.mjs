@@ -103,7 +103,7 @@ test("about_betanyc names the server, its version, and where to report a problem
 test("over stdio, the SDK client accepts both answers against their output schemas", async () => {
   // Client.callTool validates structuredContent against the outputSchema from tools/list
   // and throws when it does not match, so this is the MCP contract checked end to end.
-  const transport = new StdioClientTransport({ command: process.execPath, args: ["dist/index.js"], stderr: "ignore" });
+  const transport = new StdioClientTransport({ env: { BETANYC_NOTICES: "off" }, command: process.execPath, args: ["dist/index.js"], stderr: "ignore" });
   const client = new Client({ name: "betanyc-tools-test", version: "0" });
   await client.connect(transport);
   try {

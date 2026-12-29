@@ -9,7 +9,7 @@ import { LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/sdk/types.js";
 test("every line the server writes to stdout is a JSON-RPC message", async () => {
   const env = { ...process.env };
   delete env.NYC_311_API_KEY;
-  const child = spawn(process.execPath, ["dist/index.js"], { stdio: ["pipe", "pipe", "pipe"], env });
+  const child = spawn(process.execPath, ["dist/index.js"], { stdio: ["pipe", "pipe", "pipe"], env: { ...env, BETANYC_NOTICES: "off" } });
   let out = "";
   child.stdout.on("data", (d) => (out += d));
   child.stderr.on("data", () => {});
