@@ -132,7 +132,7 @@ test("about_data for the calendar: live, modified by BetaNYC (a plain_language b
 
 test("about_data reads the Socrata and 311 content caches, and the built-in 911 date", async (t) => {
   useCache(t, await seededCache());
-  const s = bySource(await callTool("about_data", {}));
+  const s = bySource(await callTool("about_data", { topic: "all" }));
   assert.equal(Object.keys(s).length, 10);
   assert.equal(s["call-center-inquiries"].as_of, CITY_META_ISO);
   assert.equal(s["service-level-agreements"].as_of, SLA_DAY);
@@ -155,7 +155,7 @@ test("about_data reads the Socrata and 311 content caches, and the built-in 911 
 
 test("on a machine that has fetched nothing yet, cached sources say so instead of a date", async (t) => {
   useCache(t, await mkdtemp(path.join(tmpdir(), "nyc-311-mcp-about-data-empty-")));
-  const s = bySource(await callTool("about_data", {}));
+  const s = bySource(await callTool("about_data", { topic: "all" }));
   for (const id of ["service-requests-by-district", "community-district-boundaries", "call-center-inquiries", "service-level-agreements", "311-articles"]) {
     assert.equal(s[id].as_of_status, "not-fetched", `${id}: ${s[id].as_of}`);
     assert.doesNotMatch(s[id].as_of, /\d{4}-\d{2}-\d{2}/, id);
@@ -219,7 +219,7 @@ test("unavailableSources: with no NYC_311_API_KEY, the sources that need the 311
 test("about_data on a server with no key: the API sources are not available, and every other source is untouched", async (t) => {
   useCache(t, await seededCache());
   const keyless = makeBetanycTools(unavailableSources({}, () => false));
-  const s = bySource(keyless.call("about_data", {}));
+  const s = bySource(keyless.call("about_data", { topic: "all" }));
   for (const id of ["calendar-and-status", "service-request-lookup", "311-articles"]) {
     assert.equal(s[id].as_of_status, "unavailable", id);
     assert.equal(s[id].as_of, `not available on this server: ${NO_API_KEY_REASON}`, id);
@@ -246,7 +246,7 @@ test("over stdio, a server started with no NYC_311_API_KEY says so in about_data
 
 test("errors in City data go to whoever runs the form: NYC Open Data for its contact form, the City for the API", async (t) => {
   useCache(t, await seededCache());
-  const s = bySource(await callTool("about_data", {}));
+  const s = bySource(await callTool("about_data", { topic: "all" }));
   // nyc.gov/opendata/contact-us is the Open Data team's form ("Report an error in a dataset"),
   // whoever publishes the dataset (report_errors.upstream_name, shared module 1.3.7).
   for (const id of ["service-requests-by-district", "ll47-service-request-reports", "community-district-boundaries", "council-district-boundaries", "call-center-inquiries", "service-level-agreements"]) {
