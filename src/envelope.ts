@@ -95,18 +95,28 @@ const PHONE = new RegExp(`(?<!\\d)(?:\\+?1${MARK}{0,4})?\\(?\\d{3}${MARK}{0,4}\\
 const DIGIT_GROUPS = new RegExp(`(?<!\\d)(?:(?:\\+1|1(?!\\d))${MARK}{0,4})?(?=\\d{1,9}(${MARK}{1,4})\\d)\\d(?:\\1?\\d){9}(?!\\d)`, "gu");
 export const CONTACT_LEFT_OUT = "[contact details left out]";
 
+const leaveOut = (s: string, out: (found: string) => string) =>
+  // As typed first: a wide digit right after a phone number ("555-1234２") would join it.
+  asciiDigits(s.replace(EMAIL, out).replace(USUAL_PHONE, out))
+    .replace(EMAIL, out)
+    .replace(USUAL_PHONE, out)
+    .replace(PHONE, out)
+    // ponytail: small groups right after another number ("51 21 25 55 12 34") can leave the last group showing.
+    .replace(DIGIT_GROUPS, out);
+
 /**
  * A person's text with any email address or phone number left out, and its digits as 0-9.
  * Only for text about to be shown: the danger check reads the words as typed.
  */
-export const stripContact = (s: string) =>
-  // As typed first: a wide digit right after a phone number ("555-1234２") would join it.
-  asciiDigits(s.replace(EMAIL, CONTACT_LEFT_OUT).replace(USUAL_PHONE, CONTACT_LEFT_OUT))
-    .replace(EMAIL, CONTACT_LEFT_OUT)
-    .replace(USUAL_PHONE, CONTACT_LEFT_OUT)
-    .replace(PHONE, CONTACT_LEFT_OUT)
-    // ponytail: small groups right after another number ("51 21 25 55 12 34") can leave the last group showing.
-    .replace(DIGIT_GROUPS, CONTACT_LEFT_OUT);
+export const stripContact = (s: string) => leaveOut(s, () => CONTACT_LEFT_OUT);
+
+/** For each character of `s` (by code point, as `[...s]`), whether stripContact, or one of `more` on its own, leaves it out. */
+export function contactMask(s: string, ...more: RegExp[]): boolean[] {
+  const GONE = "\uA66E"; // a letter nobody types: like the words that replace a contact, it ends a number
+  const gone = (found: string) => GONE.repeat([...found].length);
+  const texts = [leaveOut(s, gone), ...more.map((re) => s.replace(re, gone))].map((t) => [...t]);
+  return [...s].map((c, i) => c !== GONE && texts.some((t) => t[i] === GONE));
+}
 
 const ZIP_KEY = /zip/i;
 

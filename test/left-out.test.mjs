@@ -156,6 +156,21 @@ test("splitting problems never cuts contact details so they show", () => {
   for (const d of ["units 100 200, blocked hydrant, 1212-555-1234", "call 212, 555-1234 blocked hydrant", "212, 555-1234 blocked hydrant", "blocked hydrant 212-555, 1234", "blocked hydrant 212, 555, 1234 blocked hydrant", "blocked hydrant, streetlight out, 212, 555-1234 blocked hydrant", "blocked hydrant call 212, 555-1234", "loud music call 212, 555-1234 graffiti", "graffiti call 212 555, 1234-jane@example.com"]) for (const p of splitProblems(`pothole, garbage, ${d}`)) assert.doesNotMatch(cleanText(p).text, /555/);
 });
 
+test("a contact detail hidden in one problem's text is hidden in every problem's", () => {
+  // Each half can stand in a different problem, with any cut between them, and the hydrant's words on either side.
+  for (const cut of [", ", "; ", " and ", ", and ", " and also ", " plus ", " y "])
+    for (const [a, b] of [["212", "555-1234"], ["212-555", "1234"], ["(212)", "555 1234"], ["２１２", "５５５-１２３４"], ["212", "555\u20131234"], ["𝟚𝟙𝟚", "𝟝𝟝𝟝-𝟙𝟚𝟛𝟜"]])
+      for (const d of [`pothole call ${a}, garbage call ${a}${cut}${b} blocked hydrant`, `pothole call ${a}, garbage call ${a}, graffiti call ${a}${cut}${b} blocked hydrant`, `pothole, garbage, blocked hydrant ${a}${cut}${b}`, `pothole call ${a}${cut}${b} blocked hydrant, garbage`, `blocked hydrant call ${a}${cut}${b} pothole, garbage`, `pothole, garbage call ${a}${cut}${b} graffiti`]) {
+        const parts = splitProblems(d);
+        assert.ok(parts.length > 1, d);
+        for (const p of parts) assert.doesNotMatch(cleanText(p).text, /555|1234/, d);
+      }
+  // Half of it in the first problem, half in the hydrant's, with another problem between.
+  for (const p of splitProblems("pothole call 212, garbage, 555-1234 blocked hydrant")) assert.doesNotMatch(cleanText(p).text, /555/);
+  // Other numbers stay, and so does any other character.
+  assert.deepEqual(splitProblems("pothole at 100, garbage at 200, blocked hydrant \u0001 at 3000 Broadway"), ["pothole at 100", "garbage at 200", "blocked hydrant \u0001 at 3000 broadway"]);
+});
+
 test("a draft of a split problem says contact details were left out", async () => {
   const { draft } = await setup();
   for (const said of ["jane+plus@example.com", "212, 555-1234"]) {
