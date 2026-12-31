@@ -275,6 +275,9 @@ export const CONCEPTS: Concept[] = [
   // A parking meter: the City's Parking Meter Complaint or Request (KA-01240), not Illegal Parking.
   { when: /\b(parking )?meters?\b|\bmuni-?meters?\b/, unless: /\bwater meters?\b/, terms: ["parking", "meter", "complaint"], weight: 3, against: ["illegal"], categories: ["Parking"], family: "meter" },
   { when: /\bhydrant/, terms: ["hydrant"], weight: 2, categories: ["Water", "Sidewalks"] },
+  // A blocked hydrant is a parking problem of its own, not context for the others named with it: "pothole,
+  // broken streetlight, blocked hydrant, garbage" put the hydrant in the other three drafts (#58).
+  { when: /\b(block(ed|ing)?|obstruct(ed|ing)?)\b[^.]{0,20}\bhydrant|\bhydrant\b[^.]{0,20}\b(blocked|obstructed)\b/, terms: ["hydrant"], weight: 2, categories: ["Water", "Sidewalks"], family: "parking" },
   { when: /\bdriveway/, terms: ["driveway", "blocked"], weight: 3, against: ["commercial"], categories: ["Parking"], family: "parking" },
   // Stage 8 stress set: "a car with flat tires has been sitting on my street for a month" found nothing.
   { when: ABANDONED_VEHICLE, unless: /\babandoned (dogs?|cats?|animals?|pets?|puppy|puppies|kittens?)\b/, terms: ["abandoned", "vehicle"], weight: 3, categories: ["Tickets & Tows", "Parking"], family: "parking" },
@@ -637,7 +640,8 @@ const SPANISH = /[áéíóúñ¿¡]|\b(ruido|vecin[oa]s?|calefaccion|basura|bach
  * A description with more than one problem, split into one description per kind of
  * problem ("no hot water and the elevator is broken" → the hot water, the elevator).
  * Parts with no kind of their own ("my building", "the landlord won't fix it") go with
- * each. Returns one part when there is only one kind.
+ * each. Returns one part when there is only one kind, and every part when there are more:
+ * a caller that answers only the first MAX_PROBLEMS says which it left out (leftOutNote, #58).
  */
 export function splitProblems(description: string): string[] {
   const parts = normalize(description).split(/\s*(?:,|;|\band also\b|\balso\b|\bplus\b|\band\b|\by también\b|\by\b)\s*/).filter((x) => x.length > 1);
@@ -651,7 +655,15 @@ export function splitProblems(description: string): string[] {
     const own = parts.filter((_, i) => fam[i][0] === k);
     if (own.length) out.push([...own, context].filter(Boolean).join(" "));
   }
-  return out.length > 1 ? out.slice(0, 3) : [description];
+  return out.length > 1 ? out : [description];
+}
+
+/** How many problems of one description how_to_report and draft_311_report answer in one call. */
+export const MAX_PROBLEMS = 3;
+
+/** Said whenever a description names more problems than one answer takes. */
+export function leftOutNote(total: number, leftOut: string[]): string {
+  return `You named ${total} problems; this answer covers the first ${total - leftOut.length}. Ask again for the rest: ${leftOut.join("; ")}.`;
 }
 
 // ─── scoring ──────────────────────────────────────────────────────────────────
@@ -1018,7 +1030,8 @@ function describeArticle(q: Query, a: Article, rank: number, score: number, hits
   const named = agenciesNamedIn(all).slice(0, 4);
   const phoneOnly = sentences(all).find((s) => PHONE_ONLY.test(s)) ?? null;
   const callLine = sentences(all).find((s) => CALL_311.test(s)) ?? null;
-  const notHandled = [...new Set(sentences(all).filter((s) => NOT_HANDLED.test(s)))].slice(0, 3);
+  const allNotHandled = [...new Set(sentences(all).filter((s) => NOT_HANDLED.test(s)))];
+  const notHandled = allNotHandled.slice(0, 3);
   const ways: { method: string; how: string; url?: string; source: string }[] = [];
   if (actions.length && !phoneOnly) {
     // Up to 6 names here; the rest are named as being in report_actions, which has every one.
@@ -1074,10 +1087,14 @@ function describeArticle(q: Query, a: Article, rank: number, score: number, hits
     what_happens_next: (bestSection && whatHappensNext(bestSection.text)) ?? whatHappensNext(followUpText(a, best?.agency ?? (agencies.length === 1 ? agencies[0] : null))),
     file_a_complaint: (bestSection && fileAComplaint(bestSection.text)) ?? fileAComplaint(a.sections[0]?.text ?? ""),
     the_city_says_it_does_not: notHandled,
+    ...(allNotHandled.length > notHandled.length ? { article_says_more: articleSaysMore(["what the City does not do"], articleUrl(a.ka_number)) } : {}),
     ways_to_report: ways,
     article_fetched_at: fetched.fetched_at,
   };
 }
+
+/** Said when a list quoted from an article was cut (#58). */
+export const articleSaysMore = (about: string[], url: string) => `The article says more about ${about.join(", ")} than is quoted here; see ${url}.`;
 
 /** The article's text from sections with no report option, or whose options all go to `agency`. */
 function followUpText(a: Article, agency: string | null): string {
@@ -1413,7 +1430,9 @@ async function howToReportInner(args: z.infer<z.ZodObject<typeof HOW_SHAPE>>, cl
   const limit = args.limit ?? 3;
 
   // More than one problem: one match per problem (the first is the main answer).
-  const parts = args.category_id ? [args.description] : splitProblems(args.description);
+  const named = args.category_id ? [args.description] : splitProblems(args.description);
+  const parts = named.slice(0, MAX_PROBLEMS);
+  const leftOut = named.slice(MAX_PROBLEMS).map((p) => parseQuery(p).matched.join(", "));
   const mainQ = parts.length > 1 ? withDanger(parseQuery(parts[0]), q) : q;
   const main = await matchOne(mainQ, client, cats.value, used, args.category_id, limit);
   const others: { for_words: string[]; best_match: Match | null; alternatives: Alternative[] }[] = [];
@@ -1505,6 +1524,7 @@ async function howToReportInner(args: z.infer<z.ZodObject<typeof HOW_SHAPE>>, cl
     best_match: lead,
     alternatives,
     ...(others.length ? { other_problems: others, other_problems_note: "Your description names more than one problem; each is matched on its own. Report each one separately." } : {}),
+    ...(leftOut.length ? { problems_left_out: leftOut, problems_left_out_note: leftOutNote(named.length, leftOut) } : {}),
     ...(main.unreadable ? { note: main.unreadable } : {}),
     no_match,
     ...(crimeAsked ? { crime: CRIME_POINTER } : {}),

@@ -69,7 +69,9 @@ draft's first line leads with 911.
 `splitProblems` (one part per kind of problem; "trash and litter" and "the sidewalk wasn't
 shoveled and it's icy" stay one). Each part is matched with `how_to_report`, and every part is
 listed: a draft when it matched, a "couldn't match this part" entry when it did not, and a
-pointer when it matched the same article as an earlier part. At most three parts. The parts are
+pointer when it matched the same article as an earlier part. At most three parts; `problems_left_out`
+names any others, and `first_line` says to ask again for them. A problem the word list does not
+know has no kind, so its words go with every part. The parts are
 `splitProblems`'s text: lower case, with the joining word dropped.
 
 ## Problem Detail options: `cs9t-e3x8`, last updated 2024-03-05

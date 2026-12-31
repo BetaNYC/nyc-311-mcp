@@ -164,7 +164,7 @@ regarding individuals wanted for past felony crimes.") and "Police Precincts and
 It gives no phone number of its own; "Call 911" for a crime happening now is BetaNYC wording.
 
 **Several problems, Spanish, typos.** A description with several kinds of problem ("no hot water
-and the elevator is broken") gets one match per kind (`other_problems`, at most three). Spanish
+and the elevator is broken") gets one match per kind (`other_problems`, at most three in all; `problems_left_out` names any others). Spanish
 words for the top problems (ruido, vecinos, calefacción, agua caliente, bache, basura, cucarachas,
 moho, gotera) are matched by keyword, and the answer adds `language_help`, quoting the about page.
 A word of five letters or more that is one edit from a known word (`TYPO_VOCAB`: "pothoel",

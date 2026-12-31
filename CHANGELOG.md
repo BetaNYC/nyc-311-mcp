@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shared name the district and say what else the number can mean. MN04, "Brooklyn CB 4" and
   "Council District 4" work as before. Four questions for testing assistants on this are in
   `eval/questions.json` (`assistant_questions`).
+- `draft_311_report` and `how_to_report` say when they leave something out (#58). They answer the
+  first three problems in a description; a fourth used to vanish. Now `problems_left_out` names
+  the rest and says to ask again. When the quoted lists of what you need, contact details, photos,
+  or what the City does not do were cut, `article_says_more` says so and links to the article.
+- "A blocked hydrant" named with other problems is now its own problem. It used to be added to the
+  text of the other reports.
+- `draft_311_report` also reads problems past the third for danger, each on its own.
 
 ### Security
 

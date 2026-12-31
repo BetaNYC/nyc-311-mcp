@@ -10,11 +10,11 @@ To report a bug in this server or ask for a new feature, [open an issue on GitHu
 ## Unreleased: Answers say what a number covers and what was left out
 
 - **Tags:** MCP, Correction
-- **What changed:** Answers for a community district carry a note about requests that could not be placed on BoardStat's map. The number in it is a total for all years since 2020, but the note did not say so, and it could be read as a count for the dates you asked about. It now gives its dates and says it is a total. The other counts did not change. Also, "CD 4" can mean City Council District 4 or Community District 4 in four boroughs, and AI assistants picked one without asking. The server now tells them to ask you first, and an answer says which district it is for.
-- **If you used the old numbers:** If you quoted a number of "requests with no usable location" next to a count for a week, a month or a year, it was the total since 2020, not for that period. If you asked about a "CD" by number alone, check which district the answer was for.
-- **Who it affects:** Anyone who asks about 311 requests in a community district.
+- **What changed:** Answers for a community district carry a note about requests that could not be placed on BoardStat's map. The number in it is a total for all years since 2020, but the note did not say so, and it could be read as a count for the dates you asked about. It now gives its dates and says it is a total. The other counts did not change. Also, "CD 4" can mean City Council District 4 or Community District 4 in four boroughs, and AI assistants picked one without asking. The server now tells them to ask you first, and an answer says which district it is for. Also, if you describe more than three problems at once, the reporting tools answer the first three and now name the ones they left out. Before, a fourth was dropped without a word. When they quote only part of what a 311 article says you need, they now say there is more and link to it.
+- **If you used the old numbers:** If you quoted a number of "requests with no usable location" next to a count for a week, a month or a year, it was the total since 2020, not for that period. If you asked about a "CD" by number alone, check which district the answer was for. If you drafted reports from a list of four or more problems, check that each one was reported.
+- **Who it affects:** Anyone who asks about 311 requests in a district, or drafts 311 reports.
 - **MCP version:** [nyc-311-mcp 1.8.0](CHANGELOG.md)
-- **More detail:** [The number in the note](https://github.com/BetaNYC/nyc-311-mcp/issues/74) · [Which CD 4](https://github.com/BetaNYC/nyc-311-mcp/issues/75) · [Release notes](CHANGELOG.md)
+- **More detail:** [The number in the note](https://github.com/BetaNYC/nyc-311-mcp/issues/74) · [Which CD 4](https://github.com/BetaNYC/nyc-311-mcp/issues/75) · [What was left out](https://github.com/BetaNYC/nyc-311-mcp/issues/58) · [Release notes](CHANGELOG.md)
 
 ## 2026-12-29: The server can show short notes from BetaNYC
 
