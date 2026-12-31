@@ -16,7 +16,7 @@
 
 import { cleanWarning } from "./warning-text.js";
 import { z } from "zod";
-import { assertNoZip, redactZip, CONTACT_LEFT_OUT, contactMask, EMAIL, scrubZipValues, stripContact, USUAL_PHONE } from "./envelope.js";
+import { assertNoZip, redactZip, scrubZipValues, stripContact } from "./envelope.js";
 import { articleUrl, contentClient, NotFoundError, CATEGORY_ID, PORTAL, type Article, type ArticleSection, type ArticleSummary, type Category, type ContentAction, type ContentClient, type Fetched } from "./content-311.js";
 import { BOROUGHS, boardstatData, DISTRICT_JSON, DISTRICT_SHAPE, problemTrend } from "./district-tools.js";
 import type { BoardStatData } from "./boardstat-data.js";
@@ -633,91 +633,34 @@ export const PLACES: { id: string; said: RegExp; option: RegExp; isPublic: boole
 
 const SPANISH = /[áéíóúñ¿¡]|\b(ruido|vecin[oa]s?|calefaccion|basura|baches?|cucarachas|apartamento|edificio|hay|muy|los|del|tengo|necesito)\b/;
 
-// A blocked hydrant is a problem of its own, not context for the others named with it: "pothole, broken
-// streetlight, blocked hydrant, garbage" put the hydrant in the other three drafts (#58). Only for splitting:
-// as a search word it made a close match look strong. Snow at a hydrant is a snow problem.
-const BLOCKED_HYDRANT = /\b(block(ed|ing)?|obstruct(ed|ing)?)\b[^.]{0,20}\bhydrant|\bhydrant\b[^.]{0,20}\b(blocked|obstructed)\b/;
-const SNOW = /\b(snow\w*|ice|icy)\b/;
-
-/** One problem of a description: as shown to the person, and as matched to an article and read for danger. */
-export type Problem = { said: string; asked: string; /** The blocked hydrant, set apart by us: a lookup that would not be made without it. */ added?: true };
-const BETWEEN = /\s*(?:,|;|\band also\b|\balso\b|\bplus\b|\band\b|\by también\b|\by\b)\s*/g;
-/** An email address, with anything stuck to its end ("a@b.com-c@d.com"), which would show once the address is left out. */
-const WHOLE_EMAIL = new RegExp(`${EMAIL.source}(?:@[a-z0-9.-]+)*`, "gi");
-
 /**
- * A description with more than one problem, split into one per kind of problem ("no hot
- * water and the elevator is broken" → the hot water, the elevator). Parts with no kind of
- * their own ("my building", "the landlord won't fix it") go with each. Returns one when
- * there is only one kind, and every one when there are more: a caller that answers only
- * the first MAX_PROBLEMS says which it left out (leftOutNote, #58).
- *
- * `asked` is matched to an article and read for danger. `said` is only shown: `asked` with contact details left
- * out, and a blocked hydrant taken out of the other problems. Changing the split or the joins themselves has hidden
- * a 911 answer more than once.
- *
- * A contact detail can be whole in the text as typed ("jane+plus@example.com"), or only once parts are joined
- * ("call 212, and 555-1234"), and then only in some problems. So each character is marked where any of those texts
- * shows it is one, and a marked character is shown in no problem.
+ * A description with more than one problem, split into one description per kind of
+ * problem ("no hot water and the elevator is broken" → the hot water, the elevator).
+ * Parts with no kind of their own ("my building", "the landlord won't fix it") go with
+ * each. Returns one part when there is only one kind, and every one when there are more:
+ * a caller that answers only the first MAX_PROBLEMS says which it left out (#58).
  */
-export function splitProblems(description: string): Problem[] {
-  const text = normalize(description);
-  const typed = contactMask(text, WHOLE_EMAIL, USUAL_PHONE);
-  type Part = { asked: string; families: string[]; hydrant: boolean; hidden: boolean[] };
-  const parts: Part[] = [];
-  let from = 0;
-  for (const cut of [...text.matchAll(BETWEEN), { index: text.length, 0: "" }]) {
-    const asked = text.slice(from, cut.index);
-    if (asked.length > 1) {
-      const { families } = parseQuery(asked);
-      const at = [...text.slice(0, from)].length;
-      parts.push({ asked, families, hydrant: !families.length && BLOCKED_HYDRANT.test(asked) && !SNOW.test(asked), hidden: typed.slice(at, at + [...asked].length) });
-    }
-    from = cut.index + cut[0].length;
+export function splitProblems(description: string): string[] {
+  const parts = normalize(description).split(/\s*(?:,|;|\band also\b|\balso\b|\bplus\b|\band\b|\by también\b|\by\b)\s*/).filter((x) => x.length > 1);
+  if (parts.length < 2) return [description];
+  const fam = parts.map((p) => parseQuery(p).families);
+  const kinds = [...new Set(fam.flat())];
+  if (kinds.length < 2) return [description];
+  const context = parts.filter((_, i) => fam[i].length === 0).join(" ");
+  const out: string[] = [];
+  for (const k of kinds) {
+    const own = parts.filter((_, i) => fam[i][0] === k);
+    if (own.length) out.push([...own, context].filter(Boolean).join(" "));
   }
-  const context = parts.filter((p) => !p.families.length);
-  const kinds = [...new Set(parts.flatMap((p) => p.families))].map((kind) => ({ kind, own: parts.filter((p) => p.families[0] === kind) })).filter((k) => k.own.length);
-  const join = (some: Part[]) => some.map((p) => p.asked).join(" ");
-  for (const some of [parts, context, ...kinds.map((k) => [...k.own, ...context])]) {
-    const mask = contactMask(join(some), USUAL_PHONE);
-    let at = 0;
-    for (const p of some) {
-      p.hidden = p.hidden.map((h, i) => h || mask[at + i]);
-      at += p.hidden.length + 1;
-    }
-  }
-  const show = (some: Part[], withHydrant: boolean): string => {
-    let shown = "";
-    let gap = "";
-    for (const p of some) {
-      if (p.hydrant && !withHydrant) {
-        gap &&= ", "; // so the numbers on its two sides do not meet
-        continue;
-      }
-      shown += gap + [...p.asked].map((c, i) => (!p.hidden[i] ? c : p.hidden[i - 1] ? "" : CONTACT_LEFT_OUT)).join("");
-      gap = " ";
-    }
-    return shown.replace(/(\[contact details left out\])(?: \1)+/g, "$1");
-  };
-
-  const out: (Problem & { kind: string })[] = [];
-  for (const { kind, own } of kinds) out.push({ kind, said: show([...own, ...context], kind === "parking"), asked: join([...own, ...context]) });
-  if (out.length < 2) return [{ said: description, asked: description }];
-
-  // A blocked hydrant is a parking problem: it stays with another one, or is its own. Last, as the first
-  // problem is the main answer, and may be one the City says to call 911 for.
-  if (parts.some((p) => p.hydrant) && !out.some((p) => p.kind === "parking")) out.push({ kind: "parking", said: show(context, true), asked: join(context), added: true });
-  return out.map(({ kind: _, ...p }) => p);
+  return out.length > 1 ? out : [description];
 }
-
-/** The words a problem was recognized by, for a person to read. */
-const wordsOf = (p: Problem) => parseQuery(stripContact(p.said).replaceAll(CONTACT_LEFT_OUT, " ")).matched;
 
 /** How many problems of one description how_to_report and draft_311_report answer in one call. */
 export const MAX_PROBLEMS = 3;
 
-/** Said of a problem whose articles could not be read, when another problem of the description was answered. */
-export const NOT_LOOKED_UP = "311's articles for this problem could not be read just now. Ask again about it on its own.";
+/** The problems past MAX_PROBLEMS, each by the words we know it by: never by text that could hold a phone number or an email address. */
+export const leftOutWords = (parts: string[]) =>
+  parts.slice(MAX_PROBLEMS).map((p) => parseQuery(p).matched.filter((w) => !/[\p{N}@.\[]/u.test(w)).join(", ") || "one more problem");
 
 /** Said whenever a description names more problems than one answer takes. */
 export function leftOutNote(total: number, leftOut: string[]): string {
@@ -1488,24 +1431,17 @@ async function howToReportInner(args: z.infer<z.ZodObject<typeof HOW_SHAPE>>, cl
   const limit = args.limit ?? 3;
 
   // More than one problem: one match per problem (the first is the main answer).
-  const named = args.category_id ? [] : splitProblems(args.description);
+  const named = args.category_id ? [args.description] : splitProblems(args.description);
   const parts = named.slice(0, MAX_PROBLEMS);
-  const leftOut = named.slice(MAX_PROBLEMS).map((p) => wordsOf(p).join(", ") || "one more problem");
-  const mainQ = parts.length > 1 ? withDanger(parseQuery(parts[0].asked), q) : q;
+  const leftOut = leftOutWords(named);
+  const mainQ = parts.length > 1 ? withDanger(parseQuery(parts[0]), q) : q;
   const main = await matchOne(mainQ, client, cats.value, used, args.category_id, limit);
-  const others: { for_words: string[]; best_match: Match | null; alternatives: Alternative[]; note?: string }[] = [];
+  const others: { for_words: string[]; best_match: Match | null; alternatives: Alternative[] }[] = [];
   for (const part of parts.slice(1)) {
-    const pq = parseQuery(part.asked);
-    let m: OneMatch;
-    try {
-      m = await matchOne(pq, client, cats.value, used, undefined, 2);
-    } catch (err) {
-      // The first problem's answer stands: it may be the City's "Call 911".
-      others.push({ for_words: wordsOf(part), best_match: null, alternatives: [], note: `${NOT_LOOKED_UP} ${cleanWarning(err)}` });
-      continue;
-    }
+    const pq = parseQuery(part);
+    const m = await matchOne(pq, client, cats.value, used, undefined, 2);
     if (m.best && m.best.ka_number === main.best?.ka_number) continue;
-    others.push({ for_words: wordsOf(part), best_match: m.best, alternatives: m.alternatives });
+    others.push({ for_words: pq.matched, best_match: m.best, alternatives: m.alternatives });
   }
 
   const lead = main.best;
@@ -1538,8 +1474,6 @@ async function howToReportInner(args: z.infer<z.ZodObject<typeof HOW_SHAPE>>, cl
     // first lines could not tell the two apart).
     first_line = NO_MATCH_LINE;
   }
-  // A problem nobody could look up may be one the City says to call 911 for.
-  if (others.some((o) => o.note) && !/\b911\b/.test(first_line)) first_line = `${GENERIC_911} ${first_line}`;
 
   const searchWords = [...q.terms.entries()].filter(([, w]) => w > 1).map(([t]) => t).slice(0, 6);
   const no_match = !noMatch

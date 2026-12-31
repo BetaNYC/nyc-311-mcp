@@ -24,15 +24,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `eval/questions.json` (`assistant_questions`).
 - `draft_311_report` and `how_to_report` say when they leave something out (#58). They answer the
   first three problems in a description; a fourth used to vanish. Now `problems_left_out` names
-  the rest and says to ask again. When the quoted lists of what you need, contact details, photos,
-  or what the City does not do were cut, `article_says_more` says so and links to the article.
-- "A blocked hydrant" named with two or more other problems is now its own problem, answered last.
-  It used to be added to the text of the other reports.
+  the rest, by the words it recognized, and says to ask again. When the quoted lists of what you
+  need, contact details, photos, or what the City does not do were cut, `article_says_more` says so
+  and links to the article. Still open: a blocked hydrant named with
+  other problems is added to their drafts, not named on its own (#82).
 - `draft_311_report` also reads problems past the third for danger, each on its own.
 - `draft_311_report` makes no draft when the City's article for any of the problems says to call 911,
   not only the first ("pothole, my landlord locked me out").
-- When 311's article for a second or third problem cannot be read, `how_to_report` still answers the
-  others, names 911 first, and says which problem to ask about again. It used to be an error.
 - A phone number typed without dashes or spaces (2125551234), with long dashes, or in another script's
   digits (Arabic, Bengali) is now left out of a draft like any other.
   `how_to_report` leaves phone numbers and email addresses out of the words it says it recognized.
