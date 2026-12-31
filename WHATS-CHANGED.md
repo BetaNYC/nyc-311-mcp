@@ -14,7 +14,7 @@ To report a bug in this server or ask for a new feature, [open an issue on GitHu
 - **If you used the old numbers:** If you quoted a number of "requests with no usable location" next to a count for a week, a month or a year, it was the total since 2020, not for that period. If you asked about a "CD" by number alone, check which district the answer was for. If you drafted reports from a list of four or more problems, check that each one was reported.
 - **Who it affects:** Anyone who asks about 311 requests in a district, or drafts 311 reports.
 - **MCP version:** [nyc-311-mcp 1.8.0](CHANGELOG.md)
-- **More detail:** [The number in the note](https://github.com/BetaNYC/nyc-311-mcp/issues/74) · [Which CD 4](https://github.com/BetaNYC/nyc-311-mcp/issues/75) · [What was left out](https://github.com/BetaNYC/nyc-311-mcp/issues/58) · [Release notes](CHANGELOG.md)
+- **More detail:** [The number in the note](https://github.com/BetaNYC/nyc-311-mcp/issues/74) · [Which CD 4](https://github.com/BetaNYC/nyc-311-mcp/issues/75) · [What was left out](https://github.com/BetaNYC/nyc-311-mcp/issues/58) · [Shorter drafts](https://github.com/BetaNYC/nyc-311-mcp/issues/57) · [Release notes](CHANGELOG.md)
 
 ## 2026-12-29: The server can show short notes from BetaNYC
 
