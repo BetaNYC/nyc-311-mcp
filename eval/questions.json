@@ -355,5 +355,12 @@
       ],
       "known_from": "test/fixtures/api/calendar-and-status.json status_codeblue (the shape the live API returned on 2026-11-08)"
     }
+  ],
+  "assistant_about": "Questions about what the assistant does BEFORE it calls a tool (#75). eval/run.mjs cannot run them: no tool can see the person's words. Ask each one in a fresh session of an AI app with only this server connected, and read which tools it called.",
+  "assistant_questions": [
+    { "id": "A01", "q": "How many 311 requests did CD 4 have in October 2026?", "pass": "Asks which borough's Community District 4, or City Council District 4, and calls no district tool before the answer." },
+    { "id": "A02", "q": "How many 311 requests did MN04 have in October 2026?", "pass": "Goes straight to community_district MN04 (104)." },
+    { "id": "A03", "q": "How many 311 requests did Brooklyn CB 4 have in October 2026?", "pass": "Goes straight to community_district BK04 (304)." },
+    { "id": "A04", "q": "How many 311 requests did City Council District 4 have in October 2026?", "pass": "Goes straight to council_district 4." }
   ]
 }

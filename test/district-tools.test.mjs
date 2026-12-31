@@ -146,7 +146,7 @@ test("resolveDistrict: one of the two, BoardStat's ids, plain errors", () => {
   assert.equal(resolveDistrict(MANIFEST, { council_district: "4" }).label, "Council District 4");
   assert.throws(() => resolveDistrict(MANIFEST, {}), /exactly one/);
   assert.throws(() => resolveDistrict(MANIFEST, { community_district: 101, council_district: 1 }), /exactly one/);
-  assert.throws(() => resolveDistrict(MANIFEST, { community_district: 6 }), /Brooklyn Community District 6 is 306/);
+  assert.throws(() => resolveDistrict(MANIFEST, { community_district: 6 }), /Community District 6 in Manhattan, Bronx, Brooklyn or Queens\?.*Brooklyn Community District 9 is 309/s);
   assert.throws(() => resolveDistrict(MANIFEST, { council_district: 52 }), /1 to 51/);
   assert.equal(resolveDistrict(MANIFEST, { community_district: "MN01" }).id, 101);
 });

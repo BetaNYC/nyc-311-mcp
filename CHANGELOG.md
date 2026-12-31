@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   covers. It is one count for all of BoardStat's data, from 2020 on, but it read like a count for
   the dates asked about: Brooklyn CD 6 got the same 1,878 for 7 days and for 30 (#74). The note is
   on every tool that answers for a community district. The main counts were right.
+- A bare "CD 4" no longer gets a guess. It can be City Council District 4, or Community District 4
+  in four boroughs, and assistants picked one (#75). The guess is made before any tool is called,
+  so the server instructions and both district parameters now tell the assistant to ask first. A
+  bare "CD 4" or 4 given as `community_district`, or "CD 4" as `council_district` or to
+  `find_district`, is refused with the question to ask. Answers for a district whose number is
+  shared name the district and say what else the number can mean. MN04, "Brooklyn CB 4" and
+  "Council District 4" work as before. Four questions for testing assistants on this are in
+  `eval/questions.json` (`assistant_questions`).
 
 ### Security
 
