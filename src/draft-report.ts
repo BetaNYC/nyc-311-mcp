@@ -22,7 +22,7 @@ import { z } from "zod";
 import { assertNoZip, redactZip, scrubZipValues } from "./envelope.js";
 import { contentClient, PORTAL, type Article, type ContentClient } from "./content-311.js";
 import { BOROUGHS, boardstatData } from "./district-tools.js";
-import { AGENCY_DEPENDS, AGENCY_NOT_LISTED, articleSaysMore, howToReport, leftOutNote, MAX_PROBLEMS, REACH_311, splitProblems, stem, words } from "./how-to-report.js";
+import { AGENCY_DEPENDS, AGENCY_NOT_LISTED, articleSaysMore, howToReport, leftOutNote, MAX_PROBLEMS, REACH_311, splitProblems, stem, stripContact, words } from "./how-to-report.js";
 import { ASSISTANT_INSTRUCTION, assessDanger, BUILT_IN_911, BUILT_IN_911_READ, emergencyLead, GENERIC_911, SAFETY_LINE, SAFETY_LINE_SOURCE } from "./emergency.js";
 import { sodaClient, type SodaClient } from "./soda.js";
 import type { BoardStatData } from "./boardstat-data.js";
@@ -171,14 +171,10 @@ export function photoText(a: Article, max = 3): string[] {
 
 // ─── the person's words ──────────────────────────────────────────────────────
 
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-const PHONE = /(?<!\d)(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?!\d)/g;
-const LEFT_OUT = "[contact details left out]";
-
 /** The person's text, with any email address or phone number left out, and no ZIP code. */
 export function cleanText(s: string): { text: string; contact_removed: boolean; zip_removed: boolean } {
-  let contact_removed = false;
-  let t = s.replace(EMAIL, () => ((contact_removed = true), LEFT_OUT)).replace(PHONE, () => ((contact_removed = true), LEFT_OUT));
+  let t = stripContact(s);
+  const contact_removed = t !== s;
   const z = redactZip(t).replace(/\b(?:zip|zip code|postal code|zipcode)\s*[:#]?\s*(\[ZIP code removed\])/gi, "$1");
   const zip_removed = z !== t;
   t = z.replace(/\s*,?\s*\[ZIP code removed\]/g, "").replace(/\s+/g, " ").trim().replace(/^[,;]\s*/, "").replace(/[,;]$/, "");
@@ -458,6 +454,7 @@ async function oneReport(said: string, match: Matched, args: DraftArgs, client: 
       paste_text: null,
       placeholders,
       questions_to_ask: ["Read the article with the person: it is the City's own word on whether 311 takes this, and where to go instead if it says."],
+      ...(best?.article_says_more ? { article_says_more: best.article_says_more } : {}),
     };
   }
   if (best && !best.report_actions.length && !best.ways_to_report.length && best.the_city_says_it_does_not.length) {
@@ -469,6 +466,7 @@ async function oneReport(said: string, match: Matched, args: DraftArgs, client: 
       paste_text: null,
       placeholders,
       questions_to_ask: ["Read the article with the person: it says where this goes instead of 311."],
+      ...(best.article_says_more ? { article_says_more: best.article_says_more } : {}),
     };
   }
 

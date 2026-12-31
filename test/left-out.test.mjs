@@ -2,7 +2,7 @@
 // report and no word; quoted article lists were cut with no note. No network: recorded articles.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { contactText, draftReport, photoText, whatYouNeed } from "../dist/draft-report.js";
+import { cleanText, contactText, draftReport, photoText, whatYouNeed } from "../dist/draft-report.js";
 import { howToReport, splitProblems } from "../dist/how-to-report.js";
 import { fixtureContent } from "./content-fixture.mjs";
 import { fixtureSla } from "./sla-fixture.mjs";
@@ -71,4 +71,55 @@ test("a cut list of what the article says points to the article; an uncut one sa
   assert.ok(whatYouNeed(long, Infinity).length > 8);
   assert.equal(photoText(long).length, 3);
   assert.equal(photoText(long, Infinity).length, 5);
+});
+
+test("no phone number, email address or ZIP code in what was left out", async () => {
+  const { draft, how } = await setup();
+  const SHOWN = /555|1234|example\.com|11215/;
+  for (const c of ["212-555-1234", "2125551234", "(212)555-1234", "+1 212 555 1234", "me@example.com", "11215"]) {
+    for (const d of [`graffiti call ${c}`, `blocking my ${c} hydrant`, `construction noise call ${c} at 2am`]) {
+      const args = { description: `pothole, broken streetlight, garbage, ${d}` };
+      const h = await how(args);
+      const words = (h.other_problems ?? []).map((x) => x.for_words);
+      assert.doesNotMatch(JSON.stringify([h.problems_left_out, h.problems_left_out_note, h.searched, words]), SHOWN, d);
+      const r = await draft(args);
+      assert.doesNotMatch(JSON.stringify([r.problems_left_out, r.problems_left_out_note, r.first_line]), SHOWN, d);
+    }
+  }
+  assert.equal((await how({ description: "pothole, broken streetlight, garbage, graffiti call 2125551234" })).problems_left_out.length, 1);
+  assert.equal(cleanText("my request is 311-12345678").text, "my request is 311-12345678");
+});
+
+test("splitting off a blocked hydrant does not change how sure its match is", async () => {
+  const { how } = await setup();
+  const out = await how({ description: "a car blocking a fire hydrant" });
+  assert.match(out.best_match.title, /Hydrant/);
+  assert.match(out.best_match.confidence, /^close call/);
+  assert.deepEqual((await how({ description: "a blocked hydrant" })).searched.words_recognized, ["hydrant"]);
+  // Snow at a hydrant is one snow problem, not a parking one too.
+  assert.equal(splitProblems("snow on my sidewalk and a hydrant blocked by snow").length, 1);
+});
+
+test("a cut list is said in how_to_report, in a draft, and when the City does not take the report", async () => {
+  const { client, draft, how } = await setup();
+  const read = client.article.bind(client);
+  // No recorded article is long enough, so these lines are added to the real ones.
+  const extra = [
+    "What You Need",
+    ...Array.from({ length: 10 }, (_, i) => `• Item ${i}.`),
+    ...Array.from({ length: 5 }, (_, i) => `You can upload photo ${i}.`),
+    ...Array.from({ length: 5 }, (_, i) => `The City does not take kind ${i}.`),
+  ].join("\n");
+  client.article = async (ka) => {
+    const r = await read(ka);
+    return { ...r, value: { ...r.value, sections: [...r.value.sections, { ...r.value.sections[0], name: "More", text: extra, actions: [] }] } };
+  };
+  const h = (await how({ description: "a pothole on my block" })).best_match;
+  assert.equal(h.the_city_says_it_does_not.length, 3);
+  assert.match(h.article_says_more, /^The article says more about what the City does not do than/);
+  const d = (await draft({ description: "a pothole on my block" })).reports[0];
+  assert.match(d.article_says_more, /what you need.*photos.*what the City does not do/);
+  const no = (await draft({ description: "cooking odor from my neighbor's apartment" })).reports[0];
+  assert.equal(no.status, "not_a_311_report");
+  assert.match(no.article_says_more, /what the City does not do/);
 });
