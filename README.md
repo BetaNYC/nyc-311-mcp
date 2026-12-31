@@ -14,9 +14,22 @@ Built by [BetaNYC](https://beta.nyc). Free and open source.
 > answers from City data; they may contain errors. Check the City's 311 page before you
 > report. If this is an emergency, or if you think this is an emergency, call 911."
 
-## What's new in 1.7.0
+## What's new in 1.8.0
 
-Copies you run yourself can show short notes from BetaNYC: urgent ones, such as a data source that is down, and now and then news. You can turn them down or off. See [Notes from BetaNYC](#notes-from-betanyc). The **24** tools are unchanged.
+Version 1.8.0 still has **24** tools. Its answers say what a number covers and what was left out.
+
+- **The note on requests with no usable location gives its dates.** Its number is a total since
+  2020, not a count for the dates you asked about.
+- **"CD 4" gets a question, not a guess.** It can be a City Council district, or a community
+  district in four boroughs.
+- **Problems left out are listed.** The reporting tools answer three problems at a time and now
+  list the rest.
+- **Long drafts are shorter.** `draft_311_report` still names every option; ask for the details
+  of one with `problem_detail`.
+
+## What was new in 1.7.0
+
+Copies you run yourself can show short notes from BetaNYC: urgent ones, such as a data source that is down, and now and then news. You can turn them down or off. See [Notes from BetaNYC](#notes-from-betanyc). The **24** tools did not change.
 
 ## What was new in 1.6.0
 
