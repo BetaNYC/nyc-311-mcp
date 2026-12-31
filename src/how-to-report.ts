@@ -658,9 +658,13 @@ export function splitProblems(description: string): string[] {
 /** How many problems of one description how_to_report and draft_311_report answer in one call. */
 export const MAX_PROBLEMS = 3;
 
-/** The problems past MAX_PROBLEMS, each by the words we know it by: plain words only, as other text could hold a phone number or a piece of an email address ("john-", cut at "and"). */
-export const leftOutWords = (parts: string[]) =>
-  parts.slice(MAX_PROBLEMS).map((p) => parseQuery(p).matched.filter((w) => /^\p{L}+(?:[ '’\/-]\p{L}+)*$/u.test(w)).join(", ") || "one more problem");
+/**
+ * The problems past MAX_PROBLEMS, each by the words we know it by. Those words can hold what stood
+ * between them, so none with a digit, and none at all when the person typed an "@": a piece of an
+ * email address ("john-", "john-fell") looks like any other word.
+ */
+export const leftOutWords = (parts: string[], description: string) =>
+  parts.slice(MAX_PROBLEMS).map((p) => (/[@＠﹫]/.test(description) ? "" : parseQuery(p).matched.filter((w) => !/[\p{N}.\[]/u.test(w)).join(", ")) || "one more problem");
 
 /** Said whenever a description names more problems than one answer takes. */
 export function leftOutNote(total: number, leftOut: string[]): string {
@@ -1433,7 +1437,7 @@ async function howToReportInner(args: z.infer<z.ZodObject<typeof HOW_SHAPE>>, cl
   // More than one problem: one match per problem (the first is the main answer).
   const named = args.category_id ? [args.description] : splitProblems(args.description);
   const parts = named.slice(0, MAX_PROBLEMS);
-  const leftOut = leftOutWords(named);
+  const leftOut = leftOutWords(named, args.description);
   const mainQ = parts.length > 1 ? withDanger(parseQuery(parts[0]), q) : q;
   const main = await matchOne(mainQ, client, cats.value, used, args.category_id, limit);
   const others: { for_words: string[]; best_match: Match | null; alternatives: Alternative[] }[] = [];
