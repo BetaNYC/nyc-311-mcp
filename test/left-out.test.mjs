@@ -82,6 +82,16 @@ test("no phone number, email address or ZIP code in what was left out", async ()
   for (const keep of ["my request is 311-12345678", "134-25 226 Street, Queens", "units 100, 200, 3000", "since 2026-10-01 10:30", "10/01/26 10:30"]) assert.equal(cleanText(keep).text, keep);
 });
 
+test("no piece of an email address cut at \"and\" or \"plus\" in what was left out", async () => {
+  const { draft, how } = await setup();
+  for (const mail of ["john-and-jane@example.com", "john+plus@example.com", "john.and.jane@example.com", "john'and'jane@example.com", "john/also/jane@example.com", "john&and&jane@example.com", "john-and-jane-and-bob@example.com"]) {
+    for (const d of [`dead tree ${mail}, fell dead tree`, `sidewalk broken at ${mail}, cracked sidewalk`]) {
+      const args = { description: `pothole, broken streetlight, garbage, ${d}` };
+      for (const r of [await how(args), await draft(args)]) assert.doesNotMatch(JSON.stringify([r.problems_left_out, r.problems_left_out_note, r.first_line]), /john|jane|bob|example/, d);
+    }
+  }
+});
+
 test("leaving out contact details never touches the danger check, and a danger's own words have none", async () => {
   const { draft, how } = await setup();
   // A wide digit against the word: read as typed, "breathing" is still a word.
