@@ -658,9 +658,9 @@ export function splitProblems(description: string): string[] {
 /** How many problems of one description how_to_report and draft_311_report answer in one call. */
 export const MAX_PROBLEMS = 3;
 
-/** The problems past MAX_PROBLEMS, each by the words we know it by: never by text that could hold a phone number or an email address. */
+/** The problems past MAX_PROBLEMS, each by the words we know it by: plain words only, as other text could hold a phone number or a piece of an email address ("john-", cut at "and"). */
 export const leftOutWords = (parts: string[]) =>
-  parts.slice(MAX_PROBLEMS).map((p) => parseQuery(p).matched.filter((w) => !/[\p{N}@.\[]/u.test(w)).join(", ") || "one more problem");
+  parts.slice(MAX_PROBLEMS).map((p) => parseQuery(p).matched.filter((w) => /^\p{L}+(?:[ '’\/-]\p{L}+)*$/u.test(w)).join(", ") || "one more problem");
 
 /** Said whenever a description names more problems than one answer takes. */
 export function leftOutNote(total: number, leftOut: string[]): string {
