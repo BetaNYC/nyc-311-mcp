@@ -34,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   first three problems in a description; a fourth used to vanish. Now `problems_left_out` names
   the rest and says to ask again. When the quoted lists of what you need, contact details, photos,
   or what the City does not do were cut, `article_says_more` says so and links to the article.
-- "A blocked hydrant" named with other problems is now its own problem. It used to be added to the
+- "A blocked hydrant" named with other problems is now its own problem, answered last. It used to be added to the
   text of the other reports.
 - `draft_311_report` also reads problems past the third for danger, each on its own.
 - A phone number typed without dashes or spaces (2125551234), with long dashes, or in another script's

@@ -21,7 +21,7 @@ async function setup() {
 }
 
 test("the issue's example is four problems, and the hydrant is in no other problem's text", () => {
-  assert.deepEqual(splitProblems(FOUR), ["pothole on my corner", "a broken streetlight", "a blocked hydrant", "garbage left on the sidewalk"]);
+  assert.deepEqual(splitProblems(FOUR), ["pothole on my corner", "a broken streetlight", "garbage left on the sidewalk", "a blocked hydrant"]);
   // A car at a hydrant, said in two parts, is still one parking problem.
   assert.equal(splitProblems("a car is parked on my corner and it's blocking the hydrant").length, 1);
 });
@@ -30,11 +30,11 @@ test("draft_311_report names a fourth problem it did not draft", async () => {
   const { draft } = await setup();
   const out = await draft({ description: FOUR, location: "7th Avenue and 9th Street", borough: "Brooklyn" });
   assert.equal(out.reports.length, 3);
-  assert.deepEqual(out.problems_left_out, ["garbage left on the sidewalk"]);
-  assert.equal(out.problems_left_out_note, "You named 4 problems; this answer covers the first 3. Ask again for the rest: garbage left on the sidewalk.");
+  assert.deepEqual(out.problems_left_out, ["a blocked hydrant"]);
+  assert.equal(out.problems_left_out_note, "You named 4 problems; this answer covers the first 3. Ask again for the rest: a blocked hydrant.");
   assert.match(out.first_line, /^This sounds like 4 problems;/);
   assert.ok(out.first_line.includes(out.problems_left_out_note));
-  assert.match(out.reports[2].report_at.title, /Hydrant/);
+  assert.doesNotMatch(JSON.stringify(out.reports.map((r) => r.paste_text)), /hydrant/);
   const three = await draft({ description: "a pothole on my corner, a broken streetlight and garbage left on the sidewalk" });
   assert.equal("problems_left_out" in three, false);
 });
@@ -44,8 +44,8 @@ test("how_to_report names a fourth problem it did not match", async () => {
   const out = await how({ description: FOUR });
   assert.equal(out.other_problems.length, 2);
   assert.equal(out.problems_left_out.length, 1);
-  assert.match(out.problems_left_out[0], /garbage/);
-  assert.match(out.problems_left_out_note, /^You named 4 problems; this answer covers the first 3\. Ask again for the rest: .*garbage/);
+  assert.match(out.problems_left_out[0], /hydrant/);
+  assert.match(out.problems_left_out_note, /^You named 4 problems; this answer covers the first 3\. Ask again for the rest: .*hydrant/);
   assert.equal("problems_left_out" in (await how({ description: "a pothole and a broken streetlight" })), false);
 });
 
@@ -135,11 +135,30 @@ test("a comma inside a danger does not hide it from the 911 check", async () => 
   }
 });
 
+test("a blocked hydrant named first does not hide a problem the City says to call 911 for", async () => {
+  const { draft, how } = await setup();
+  for (const description of ["blocked hydrant, my landlord locked me out", "blocked hydrant, someone stole my bike right now", "blocked hydrant, my landlord locked me out, pothole"]) {
+    const d = await draft({ description });
+    assert.equal(d.drafted, false, description);
+    assert.match(d.first_line, /^Call 911/, description);
+    assert.match((await how({ description })).first_line, /^Call 911/, description);
+  }
+});
+
+test("splitting problems never cuts contact details so they show", () => {
+  for (const contact of ["jane+plus@example.com", "salt-and-jane@example.com", "jane@bed-and-example.com", "212-555-1234\uff12", "51, 21 25 55 12 34", "units 100 200, 1212 555 1234"]) {
+    const parts = splitProblems(`pothole, blocked hydrant, email ${contact}`);
+    assert.equal(parts.length, 2);
+    for (const p of parts) assert.doesNotMatch(cleanText(p).text, /jane|example|555|34/, contact);
+  }
+});
+
 test("a number right before a phone number is kept, and the whole phone number is left out", () => {
   const OUT = "[contact details left out]";
   for (const before of ["pothole on 10 1 2026", "Brooklyn 11215", "since 2026", "apt 2020", "units 100 200"]) assert.equal(stripContact(`${before} 212 555 1234`), `${before} ${OUT}`);
   for (const phone of ["(212)5551234", "(212) 5551234", "(212) 555-1234"]) assert.equal(stripContact(`call ${phone}`), `call ${OUT}`);
   assert.equal(stripContact("units 100 200 +1212 555 1234"), `units 100 200 ${OUT}`);
+  assert.equal(stripContact("Brooklyn 11215 100 200"), "Brooklyn 11215 100 200");
   // The ZIP code is then left out by its own rule, and said to be.
   assert.deepEqual(cleanText("Brooklyn 11215 212 555 1234"), { text: `Brooklyn ${OUT}`, contact_removed: true, zip_removed: true });
 });

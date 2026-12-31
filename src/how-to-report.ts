@@ -16,7 +16,7 @@
 
 import { cleanWarning } from "./warning-text.js";
 import { z } from "zod";
-import { assertNoZip, redactZip, scrubZipValues, stripContact } from "./envelope.js";
+import { assertNoZip, redactZip, EMAIL, scrubZipValues, stripContact } from "./envelope.js";
 import { articleUrl, contentClient, NotFoundError, CATEGORY_ID, PORTAL, type Article, type ArticleSection, type ArticleSummary, type Category, type ContentAction, type ContentClient, type Fetched } from "./content-311.js";
 import { BOROUGHS, boardstatData, DISTRICT_JSON, DISTRICT_SHAPE, problemTrend } from "./district-tools.js";
 import type { BoardStatData } from "./boardstat-data.js";
@@ -645,24 +645,35 @@ const SNOW = /\b(snow\w*|ice|icy)\b/;
  * Parts with no kind of their own ("my building", "the landlord won't fix it") go with
  * each. Returns one part when there is only one kind, and every part when there are more:
  * a caller that answers only the first MAX_PROBLEMS says which it left out (leftOutNote, #58).
- * `hydrantApart` false keeps a blocked hydrant with the other problems, for the danger check:
- * its words can be what makes a danger clear.
+ *
+ * `forDanger`: the plain split, for the danger check only. Every part is joined with spaces and a blocked
+ * hydrant stays with the others, so nothing done to make the parts read well can hide a danger.
  */
-export function splitProblems(description: string, hydrantApart = true): string[] {
-  const parts = normalize(description).split(/\s*(?:,|;|\band also\b|\balso\b|\bplus\b|\band\b|\by también\b|\by\b)\s*/).filter((x) => x.length > 1);
+export function splitProblems(description: string, forDanger = false): string[] {
+  const emails: string[] = []; // held aside, so "jane+plus@example.com" is not cut at "plus"
+  const text = normalize(description);
+  const parts = (forDanger ? text : text.replace(EMAIL, (m) => `\u0000${emails.push(m) - 1}\u0000`))
+    .split(/\s*(?:,|;|\band also\b|\balso\b|\bplus\b|\band\b|\by también\b|\by\b)\s*/)
+    .map((p) => p.replace(/\u0000(\d+)\u0000/g, (_, i) => emails[Number(i)]))
+    .filter((x) => x.length > 1);
   if (parts.length < 2) return [description];
-  const fam = parts.map((p) => {
-    const { families } = parseQuery(p);
-    return hydrantApart && !families.length && BLOCKED_HYDRANT.test(p) && !SNOW.test(p) ? ["parking"] : families;
-  });
-  const kinds = [...new Set(fam.flat())];
-  if (kinds.length < 2) return [description];
-  // Joined with a space: the danger check reads each part, and a comma would cut "baby not, breathing" in two.
-  const context = parts.filter((_, i) => fam[i].length === 0).join(" ");
+  const fam = parts.map((p) => parseQuery(p).families);
+  const kinds = new Set(fam.flat());
+  // The hydrant goes last: the first problem is the main answer, and may be one the City says to call 911 for.
+  if (!forDanger)
+    parts.forEach((p, i) => {
+      if (fam[i].length || !BLOCKED_HYDRANT.test(p) || SNOW.test(p)) return;
+      fam[i] = ["parking"];
+      kinds.add("parking");
+    });
+  if (kinds.size < 2) return [description];
+  // A comma stays between two numbers, so a phone number does not run into the number before it.
+  const join = (xs: string[]) => (forDanger ? xs.join(" ") : xs.join(", ").replace(/(?<!\d), |, (?![\d(+])/g, " "));
+  const context = parts.filter((_, i) => fam[i].length === 0);
   const out: string[] = [];
   for (const k of kinds) {
     const own = parts.filter((_, i) => fam[i][0] === k);
-    if (own.length) out.push([...own, context].filter(Boolean).join(" "));
+    if (own.length) out.push(join([...own, ...context]));
   }
   return out.length > 1 ? out : [description];
 }

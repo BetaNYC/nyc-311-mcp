@@ -178,9 +178,8 @@ export function photoText(a: Article, max = 3): string[] {
 
 /** The person's text, with any email address or phone number left out, and no ZIP code. */
 export function cleanText(s: string): { text: string; contact_removed: boolean; zip_removed: boolean } {
-  const said = asciiDigits(s);
-  let t = stripContact(said);
-  const contact_removed = t !== said;
+  let t = stripContact(s);
+  const contact_removed = t !== asciiDigits(s);
   const z = redactZip(t).replace(/\b(?:zip|zip code|postal code|zipcode)\s*[:#]?\s*(\[ZIP code removed\])/gi, "$1");
   const zip_removed = z !== t;
   t = z.replace(/\s*,?\s*\[ZIP code removed\]/g, "").replace(/\s+/g, " ").trim().replace(/^[,;]\s*/, "").replace(/[,;]$/, "");
@@ -282,12 +281,11 @@ export async function draftReport(args: DraftArgs, client: ContentClient = conte
 async function draftReportInner(args: DraftArgs, client: ContentClient, soda: SodaClient, data: BoardStatData) {
   // `details` and `when` go into the paste text too, so they are read for danger as well,
   // each on its own: "not urgent" in one field does not cancel danger named in another.
-  // So is a problem past MAX_PROBLEMS, which is not matched on its own below, and each part with a
-  // blocked hydrant left in it.
+  // So is a problem past MAX_PROBLEMS, which is not matched on its own below, and each part of the plain split.
   const split = splitProblems(args.description);
   const leftOut = split.slice(MAX_PROBLEMS);
   const dangerWhole = assessDanger(args.description);
-  const dangerOther = [args.details, args.when, ...leftOut, ...splitProblems(args.description, false)].map((t) => (t ? assessDanger(t) : null)).find((x) => x?.kinds.length) ?? null;
+  const dangerOther = [args.details, args.when, ...leftOut, ...splitProblems(args.description, true)].map((t) => (t ? assessDanger(t) : null)).find((x) => x?.kinds.length) ?? null;
   const notDrafted = (first_line: string, emergency: unknown, extra: Record<string, unknown> = {}) =>
     finish({
       ...SAFETY,
