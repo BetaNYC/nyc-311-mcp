@@ -34,11 +34,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   first three problems in a description; a fourth used to vanish. Now `problems_left_out` names
   the rest, by the words it recognized, and says to ask again. When the quoted lists of what you
   need, contact details, photos, or what the City does not do were cut, `article_says_more` says so
-  and links to the article. Still open: a blocked hydrant named with
+  and links to the article. `how_to_report` with a `category_id` still answers one problem and names
+  no others. Still open: a blocked hydrant named with
   other problems is added to their drafts, not named on its own (#82).
 - `draft_311_report` also reads problems past the third for danger, each on its own.
-- `draft_311_report` makes no draft when the City's article for any of the problems says to call 911,
-  not only the first ("pothole, my landlord locked me out").
+- `draft_311_report` makes no draft when the City's article for any of the first three problems says
+  to call 911, not only the first ("pothole, my landlord locked me out"). The article for a problem
+  past the third is not looked up; those are only read for words that mean danger.
 - A phone number typed without dashes or spaces (2125551234), with long dashes, or in another script's
   digits (Arabic, Bengali) is now left out of a draft like any other.
   `how_to_report` leaves phone numbers and email addresses out of the words it says it recognized.
