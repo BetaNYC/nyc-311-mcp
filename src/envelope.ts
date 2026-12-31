@@ -72,6 +72,36 @@ export type DistrictEnvelope<T> = {
   data: T;
 };
 
+/** Digits of any script as 0-9 ("٢١٢", "২১২", "２１２" are 212), so the phone and ZIP rules see every number. */
+export const asciiDigits = (s: string) =>
+  s.replace(/(?!\d)\p{Nd}/gu, (c) => {
+    const plain = c.normalize("NFKC"); // full-width and styled digits
+    if (/^\d$/.test(plain)) return plain;
+    const cp = c.codePointAt(0)!;
+    let zero = cp; // Unicode keeps each script's digits together, 0 first
+    while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero--;
+    return String((cp - zero) % 10);
+  });
+
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+// Marks or spaces of any kind between the parts of a number: apps type long and unbreakable dashes too.
+// Not a comma or semicolon, which make a list. A 311 request number (311-12345678) has 11 digits and is kept.
+const MARK = "[^\\p{L}\\p{N},;]";
+const PHONE = new RegExp(`(?<!\\d)(?:\\+?1${MARK}{0,4})?\\(?\\d{3}${MARK}{0,4}\\d{3}${MARK}{0,4}\\d{2}${MARK}{0,4}\\d{2}(?!\\d)`, "gu");
+// Ten digits in any groups with the same mark between ("21 25 55 12 34"); a date and time mix theirs.
+const DIGIT_GROUPS = new RegExp(`(?<!\\d)\\d+(${MARK}{1,4})\\d+(?:\\1\\d+)*(?!\\d)`, "gu");
+const CONTACT_LEFT_OUT = "[contact details left out]";
+
+/**
+ * A person's text with any email address or phone number left out, and its digits as 0-9.
+ * Only for text about to be shown: the danger check reads the words as typed.
+ */
+export const stripContact = (s: string) =>
+  asciiDigits(s)
+    .replace(EMAIL, CONTACT_LEFT_OUT)
+    .replace(PHONE, CONTACT_LEFT_OUT)
+    .replace(DIGIT_GROUPS, (m) => (/^1?\d{10}$/.test(m.replace(/\D/g, "")) ? CONTACT_LEFT_OUT : m));
+
 const ZIP_KEY = /zip/i;
 
 // Five-digit numbers that look like ZIP codes, inside text: five digits (optionally +4)

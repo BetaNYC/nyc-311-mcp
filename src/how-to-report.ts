@@ -16,7 +16,7 @@
 
 import { cleanWarning } from "./warning-text.js";
 import { z } from "zod";
-import { assertNoZip, redactZip, scrubZipValues } from "./envelope.js";
+import { assertNoZip, redactZip, scrubZipValues, stripContact } from "./envelope.js";
 import { articleUrl, contentClient, NotFoundError, CATEGORY_ID, PORTAL, type Article, type ArticleSection, type ArticleSummary, type Category, type ContentAction, type ContentClient, type Fetched } from "./content-311.js";
 import { BOROUGHS, boardstatData, DISTRICT_JSON, DISTRICT_SHAPE, problemTrend } from "./district-tools.js";
 import type { BoardStatData } from "./boardstat-data.js";
@@ -568,15 +568,6 @@ type Query = {
   danger: DangerAssessment;
   corrected: string[];
 };
-
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-// Up to 4 marks or spaces of any kind between the parts, or none: apps type long and unbreakable dashes too.
-// Not a comma or semicolon, which make a list. A 311 request number (311-12345678) has 11 digits and is kept.
-const GAP = "[^\\p{L}\\p{N},;]{0,4}";
-const PHONE = new RegExp(`(?<!\\d)(?:\\+?1${GAP})?\\(?\\d{3}${GAP}\\d{3}${GAP}\\d{2}${GAP}\\d{2}(?!\\d)`, "gu");
-
-/** Text with any email address or phone number left out. A matched phrase can hold one ("blocking my 212-555-1234 hydrant"). */
-export const stripContact = (s: string) => s.replace(EMAIL, "[contact details left out]").replace(PHONE, "[contact details left out]");
 
 /** The description as weighted search words. The description itself is not kept. */
 export function parseQuery(description: string): Query {
@@ -1442,7 +1433,7 @@ async function howToReportInner(args: z.infer<z.ZodObject<typeof HOW_SHAPE>>, cl
   // More than one problem: one match per problem (the first is the main answer).
   const named = args.category_id ? [args.description] : splitProblems(args.description);
   const parts = named.slice(0, MAX_PROBLEMS);
-  const leftOut = named.slice(MAX_PROBLEMS).map((p) => parseQuery(p).matched.join(", "));
+  const leftOut = named.slice(MAX_PROBLEMS).map((p) => parseQuery(p).matched.join(", ") || "one more problem");
   const mainQ = parts.length > 1 ? withDanger(parseQuery(parts[0]), q) : q;
   const main = await matchOne(mainQ, client, cats.value, used, args.category_id, limit);
   const others: { for_words: string[]; best_match: Match | null; alternatives: Alternative[] }[] = [];

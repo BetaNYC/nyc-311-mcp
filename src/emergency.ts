@@ -22,6 +22,8 @@
 //   - A past-time word ("last night") quiets a crime only when nothing says the danger is
 //     present: "still inside", "still here", "right now", or a named weapon keeps it.
 
+import { stripContact } from "./envelope.js";
+
 /**
  * On every response from every tool (callTool): the last line of the text, like the end of a
  * doctor's office phone message, and the first field (safety_line) of the structured output,
@@ -411,20 +413,9 @@ export type DangerAssessment = {
   urgent: boolean;
 };
 
-/** Digits of any script as 0-9 ("٢١٢", "২১২", "２１２" are 212), so the phone and ZIP rules see every number. */
-export const asciiDigits = (s: string) =>
-  s.replace(/(?!\d)\p{Nd}/gu, (c) => {
-    const plain = c.normalize("NFKC"); // full-width and styled digits
-    if (/^\d$/.test(plain)) return plain;
-    const cp = c.codePointAt(0)!;
-    let zero = cp; // Unicode keeps each script's digits together, 0 first
-    while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero--;
-    return String((cp - zero) % 10);
-  });
-
-/** Normalize as the matcher does: plain digits, lower case, curly apostrophes straight, single spaces. */
+/** Normalize as the matcher does: lower case, curly apostrophes straight, single spaces. */
 export function normalize(text: string): string {
-  return asciiDigits(text).toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
+  return text.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
 }
 
 /**
@@ -694,7 +685,7 @@ export function emergencyLead(a: DangerAssessment, articles: ArticleLike[], opts
         source: `311 article ${quoted.ka_number} ("${quoted.title}"), https://portal.311.nyc.gov/article/?kanumber=${quoted.ka_number}`,
         ka_number: quoted.ka_number,
         portal_url: `https://portal.311.nyc.gov/article/?kanumber=${quoted.ka_number}`,
-        suggested_by: a.suggested_by,
+        suggested_by: a.suggested_by.map(stripContact),
         dangers: kinds.map((k) => k.label),
       }
     : {
@@ -702,7 +693,7 @@ export function emergencyLead(a: DangerAssessment, articles: ArticleLike[], opts
         source: "BetaNYC wording: no City article for this danger was at hand to quote.",
         ka_number: null,
         portal_url: null,
-        suggested_by: a.suggested_by,
+        suggested_by: a.suggested_by.map(stripContact),
         dangers: kinds.map((k) => k.label),
       };
   if (kinds.some((k) => k.id === "suicide")) lead.also_988 = CITY_988;
