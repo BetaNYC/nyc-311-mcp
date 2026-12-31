@@ -169,7 +169,11 @@ export function districtCaveats(d: District, m: BoardStatManifest): string[] {
   const unloc = (manifestDistricts(m).cd.find((e) => e.id === d.id) as { unlocated_city_assigned?: number } | undefined)
     ?.unlocated_city_assigned;
   if (d.geo === "cd" && unloc) {
-    out.push(`${unloc.toLocaleString("en-US")} requests with no usable location are assigned to this district by the City's records; they are not counted here, as on the BoardStat page.`);
+    // The manifest's count is for the whole build, never for the period asked about (#74).
+    out.push(
+      `Not counted here, as on the BoardStat page: requests the City's records assign to this district but that BoardStat could not place on its community district map. ` +
+        `There are ${unloc.toLocaleString("en-US")} in all of BoardStat's data (${m.window.start} to ${lastDataDay(m)}). That is a total for all years, not a count for the dates asked about.`
+    );
   }
   return out;
 }
