@@ -88,8 +88,8 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 // Not a comma or semicolon, which make a list. A 311 request number (311-12345678) has 11 digits and is kept.
 const MARK = "[^\\p{L}\\p{N},;]";
 const PHONE = new RegExp(`(?<!\\d)(?:\\+?1${MARK}{0,4})?\\(?\\d{3}${MARK}{0,4}\\d{3}${MARK}{0,4}\\d{2}${MARK}{0,4}\\d{2}(?!\\d)`, "gu");
-// Ten digits in any groups with the same mark between ("21 25 55 12 34"); a date and time mix theirs.
-const DIGIT_GROUPS = new RegExp(`(?<!\\d)\\d+(${MARK}{1,4})\\d+(?:\\1\\d+)*(?!\\d)`, "gu");
+// Ten digits (or 1 and ten) in any groups with the same mark between ("21 25 55 12 34"); a date and time mix theirs.
+const DIGIT_GROUPS = new RegExp(`(?<!\\d)(?:\\+?1${MARK}{0,4})?(?=\\d{1,9}(${MARK}{1,4})\\d)\\d(?:\\1?\\d){9}(?!\\d)`, "gu");
 const CONTACT_LEFT_OUT = "[contact details left out]";
 
 /**
@@ -99,8 +99,8 @@ const CONTACT_LEFT_OUT = "[contact details left out]";
 export const stripContact = (s: string) =>
   asciiDigits(s)
     .replace(EMAIL, CONTACT_LEFT_OUT)
-    .replace(PHONE, CONTACT_LEFT_OUT)
-    .replace(DIGIT_GROUPS, (m) => (/^1?\d{10}$/.test(m.replace(/\D/g, "")) ? CONTACT_LEFT_OUT : m));
+    .replace(DIGIT_GROUPS, CONTACT_LEFT_OUT)
+    .replace(PHONE, CONTACT_LEFT_OUT);
 
 const ZIP_KEY = /zip/i;
 
