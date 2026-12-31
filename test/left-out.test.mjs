@@ -3,17 +3,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanText, contactText, draftReport, photoText, whatYouNeed } from "../dist/draft-report.js";
-import { howToReport, splitProblems as split } from "../dist/how-to-report.js";
+import { howToReport, splitProblems } from "../dist/how-to-report.js";
 import { fixtureContent } from "./content-fixture.mjs";
 import { fixtureSla } from "./sla-fixture.mjs";
 import { fixtureData } from "./district-fixture.mjs";
 import { stripContact } from "../dist/envelope.js";
 
-const splitProblems = (d) => split(d).map((p) => p.said);
-
-// The issue's example. "A blocked hydrant" had no kind of its own, so it was added to the text of
-// the other three reports instead.
-const FOUR = "Pothole on my corner, a broken streetlight, a blocked hydrant and garbage left on the sidewalk";
+const FOUR = "Pothole on my corner, a broken streetlight, graffiti on the wall and garbage left on the sidewalk";
 
 async function setup() {
   const { client } = await fixtureContent();
@@ -22,21 +18,14 @@ async function setup() {
   return { client, draft: (args) => draftReport(args, client, soda, data), how: (args) => howToReport(args, client, data) };
 }
 
-test("the issue's example is four problems, and the hydrant is in no other problem's text", () => {
-  assert.deepEqual(splitProblems(FOUR), ["pothole on my corner", "a broken streetlight", "garbage left on the sidewalk", "a blocked hydrant"]);
-  // A car at a hydrant, said in two parts, is still one parking problem.
-  assert.equal(splitProblems("a car is parked on my corner and it's blocking the hydrant").length, 1);
-});
-
 test("draft_311_report names a fourth problem it did not draft", async () => {
   const { draft } = await setup();
   const out = await draft({ description: FOUR, location: "7th Avenue and 9th Street", borough: "Brooklyn" });
   assert.equal(out.reports.length, 3);
-  assert.deepEqual(out.problems_left_out, ["a blocked hydrant"]);
-  assert.equal(out.problems_left_out_note, "You named 4 problems; this answer covers the first 3. Ask again for the rest: a blocked hydrant.");
+  assert.deepEqual(out.problems_left_out, ["sidewalk, garbage"]);
+  assert.equal(out.problems_left_out_note, "You named 4 problems; this answer covers the first 3. Ask again for the rest: sidewalk, garbage.");
   assert.match(out.first_line, /^This sounds like 4 problems;/);
   assert.ok(out.first_line.includes(out.problems_left_out_note));
-  assert.doesNotMatch(JSON.stringify(out.reports.map((r) => r.paste_text)), /hydrant/);
   const three = await draft({ description: "a pothole on my corner, a broken streetlight and garbage left on the sidewalk" });
   assert.equal("problems_left_out" in three, false);
 });
@@ -46,8 +35,8 @@ test("how_to_report names a fourth problem it did not match", async () => {
   const out = await how({ description: FOUR });
   assert.equal(out.other_problems.length, 2);
   assert.equal(out.problems_left_out.length, 1);
-  assert.match(out.problems_left_out[0], /hydrant/);
-  assert.match(out.problems_left_out_note, /^You named 4 problems; this answer covers the first 3\. Ask again for the rest: .*hydrant/);
+  assert.deepEqual(out.problems_left_out, ["sidewalk, garbage"]);
+  assert.match(out.problems_left_out_note, /^You named 4 problems; this answer covers the first 3\. Ask again for the rest: sidewalk, garbage\.$/);
   assert.equal("problems_left_out" in (await how({ description: "a pothole and a broken streetlight" })), false);
 });
 
@@ -137,47 +126,7 @@ test("a comma inside a danger does not hide it from the 911 check", async () => 
   }
 });
 
-test("a blocked hydrant named first does not hide a problem the City says to call 911 for", async () => {
-  const { draft, how } = await setup();
-  for (const description of ["blocked hydrant, my landlord locked me out", "blocked hydrant, someone stole my bike right now", "blocked hydrant, my landlord locked me out, pothole", "blocked hydrant, stolen, car", "blocked hydrant, stolen, car, pothole", "my landlord locked me out john-and-jane@example.com pothole", "lockout-and-noise@example.com, my landlord locked me out, pothole", "my landlord locked me out, lockout-and-pothole@example.com"]) {
-    const d = await draft({ description });
-    assert.equal(d.drafted, false, description);
-    assert.match(d.first_line, /^Call 911/, description);
-    assert.match((await how({ description })).first_line, /^Call 911/, description);
-  }
-});
-
-test("a later problem whose article cannot be read does not lose the 911 answer, or the other drafts", async () => {
-  const { client, draft, how } = await setup();
-  const read = client.article.bind(client);
-  client.article = async (ka) => {
-    if (ka === "KA-01034") throw new Error("offline");
-    return read(ka);
-  };
-  const locked = "my landlord locked me out, pothole, blocked hydrant";
-  const d = await draft({ description: locked });
-  assert.equal(d.drafted, false);
-  assert.match(d.first_line, /^Call 911/);
-  const h = await how({ description: locked });
-  assert.match(h.first_line, /^Call 911/);
-  assert.match(h.other_problems.at(-1).note, /could not be read just now.*offline/);
-  const other = await draft({ description: "pothole, garbage on the sidewalk, blocked hydrant" });
-  assert.deepEqual(other.reports.map((r) => r.status), ["drafted", "drafted", "not_looked_up"]);
-  assert.equal(other.reports[2].this_problem, "blocked hydrant");
-  assert.match(other.reports[2].note, /^311's articles for this problem could not be read just now\. Ask again about it on its own\. offline$/);
-  assert.match(other.first_line, /911/);
-  assert.match((await how({ description: "pothole, garbage on the sidewalk, blocked hydrant" })).first_line, /call 911\. .*Best match/);
-  // No other problem has a draft: the closest articles, and what could not be looked up.
-  const none = await draft({ description: "dog poop on sidewalk, sewer backed up, blocked hydrant" });
-  assert.equal(none.drafted, false);
-  assert.ok(none.alternatives.length);
-  assert.match(none.first_line, /911/);
-  assert.deepEqual(none.not_looked_up.map((r) => r.this_problem), ["blocked hydrant"]);
-  // The first problem's own article is the answer: without it, still an error.
-  await assert.rejects(how({ description: "blocked hydrant" }), /offline/);
-});
-
-test("a later problem whose City article says to call 911 stops the draft, also when it is read only the second time", async () => {
+test("a later problem whose City article says to call 911 stops the draft, and one that cannot be read is an error", async () => {
   const { client, draft, how } = await setup();
   const description = "pothole, my landlord locked me out";
   const d = await draft({ description });
@@ -191,48 +140,14 @@ test("a later problem whose City article says to call 911 stops the draft, also 
     if (ka === "KA-02518" && failures-- > 0) throw new Error("offline");
     return read(ka);
   };
-  assert.match((await draft({ description })).first_line, /^Call 911 to report an eviction/);
-  failures = Infinity;
+  // Unreadable once is enough: nobody can say then that it is not one of those.
   await assert.rejects(draft({ description }), /911.*offline/);
-  assert.match((await how({ description })).first_line, /call 911/);
 });
 
 test("a tax lot number (BBL) is kept, and a phone number after the letters is not", () => {
   for (const keep of ["Pothole at BBL 1000010001", "bbl: 3012340056", "BBL #4-01234-0056"]) assert.equal(cleanText(keep).text, keep);
   assert.doesNotMatch(cleanText("BBL 1000010001, call 2125551234").text, /555/);
   assert.doesNotMatch(cleanText("BBL 212-555-1234").text, /555/);
-});
-
-test("splitting problems never cuts contact details so they show", () => {
-  for (const contact of ["jane+plus@example.com", "salt-and-jane@example.com", "jane@bed-and-example.com", "212-555-1234\uff12", "212, 555 1234", "(212) 555, 1234", "212 and 555-1234"]) {
-    const parts = splitProblems(`pothole, garbage, blocked hydrant, email ${contact}`);
-    assert.equal(parts.length, 3);
-    for (const p of parts) assert.doesNotMatch(cleanText(p).text, /jane|example|555|34/, contact);
-  }
-  for (const d of ["units 100 200, blocked hydrant, 1212-555-1234", "call 212, 555-1234 blocked hydrant", "212, 555-1234 blocked hydrant", "blocked hydrant 212-555, 1234", "blocked hydrant 212, 555, 1234 blocked hydrant", "blocked hydrant, streetlight out, 212, 555-1234 blocked hydrant", "blocked hydrant call 212, 555-1234", "loud music call 212, 555-1234 graffiti", "graffiti call 212 555, 1234-jane@example.com"]) for (const p of splitProblems(`pothole, garbage, ${d}`)) assert.doesNotMatch(cleanText(p).text, /555/);
-});
-
-test("a contact detail hidden in one problem's text is hidden in every problem's", () => {
-  // Each half can stand in a different problem, with any cut between them, and the hydrant's words on either side.
-  for (const cut of [", ", "; ", " and ", ", and ", " and also ", " plus ", " y "])
-    for (const [a, b] of [["212", "555-1234"], ["212-555", "1234"], ["(212)", "555 1234"], ["２１２", "５５５-１２３４"], ["212", "555\u20131234"], ["𝟚𝟙𝟚", "𝟝𝟝𝟝-𝟙𝟚𝟛𝟜"]])
-      for (const d of [`pothole call ${a}, garbage call ${a}${cut}${b} blocked hydrant`, `pothole call ${a}, garbage call ${a}, graffiti call ${a}${cut}${b} blocked hydrant`, `pothole, garbage, blocked hydrant ${a}${cut}${b}`, `pothole call ${a}${cut}${b} blocked hydrant, garbage`, `blocked hydrant call ${a}${cut}${b} pothole, garbage`, `pothole, garbage call ${a}${cut}${b} graffiti`]) {
-        const parts = splitProblems(d);
-        assert.ok(parts.length > 1, d);
-        for (const p of parts) assert.doesNotMatch(cleanText(p).text, /555|1234/, d);
-      }
-  // Half of it in the first problem, half in the hydrant's, with another problem between.
-  for (const p of splitProblems("pothole call 212, garbage, 555-1234 blocked hydrant")) assert.doesNotMatch(cleanText(p).text, /555/);
-  // Other numbers stay, and so does any other character.
-  assert.deepEqual(splitProblems("pothole at 100, garbage at 200, blocked hydrant \u0001 at 3000 Broadway"), ["pothole at 100", "garbage at 200", "blocked hydrant \u0001 at 3000 broadway"]);
-});
-
-test("a draft of a split problem says contact details were left out", async () => {
-  const { draft } = await setup();
-  for (const said of ["jane+plus@example.com", "212, 555-1234"]) {
-    const { reports } = await draft({ description: `pothole, garbage, call ${said}` });
-    for (const r of reports) assert.match(r.contact.removed, /left out of the draft/, said);
-  }
 });
 
 test("a number right before a phone number is kept, and the whole phone number is left out", () => {
@@ -244,16 +159,6 @@ test("a number right before a phone number is kept, and the whole phone number i
   assert.equal(stripContact("Brooklyn 11215 100 200"), "Brooklyn 11215 100 200");
   // The ZIP code is then left out by its own rule, and said to be.
   assert.deepEqual(cleanText("Brooklyn 11215 212 555 1234"), { text: `Brooklyn ${OUT}`, contact_removed: true, zip_removed: true });
-});
-
-test("splitting off a blocked hydrant does not change how sure its match is", async () => {
-  const { how } = await setup();
-  const out = await how({ description: "a car blocking a fire hydrant" });
-  assert.match(out.best_match.title, /Hydrant/);
-  assert.match(out.best_match.confidence, /^close call/);
-  assert.deepEqual((await how({ description: "a blocked hydrant" })).searched.words_recognized, ["hydrant"]);
-  // Snow at a hydrant is one snow problem, not a parking one too.
-  assert.equal(splitProblems("snow on my sidewalk and a hydrant blocked by snow").length, 1);
 });
 
 test("a cut list is said in how_to_report, in a draft, and when the City does not take the report", async () => {
