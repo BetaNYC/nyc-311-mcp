@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - Unreleased
+
+### Security
+
+- `npm audit fix`: newer copies of the MCP SDK (1.32.3) and the packages under it, in
+  `package-lock.json` only. The warnings were about web servers, sign-in and starting programs on
+  Windows; this server talks over stdin and stdout and uses none of those parts. One warning is
+  left, in `zod` 3 (a huge list can use up memory while it is checked). Only the AI app on the
+  same computer can send this server a list, and the fix needs a new major version, so it waits.
+
 ## [1.7.0] - 2026-12-29
 
 Moves to BetaNYC's shared module 1.8.0.
