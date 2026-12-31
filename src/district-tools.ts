@@ -92,6 +92,43 @@ export const CD_FORMS =
   "Give BoardStat's number (309), the board code (BK09 or BK9; MN, BX, BK, QN, SI), or the borough and number (Brooklyn 9, Brooklyn CD 9, Brooklyn Community District 9). " +
   "For example, Brooklyn Community District 9 is 309 or BK09.";
 
+/** How many community districts each borough has (DISTRICT_IDS in the server instructions; tested against the manifest). */
+const CD_COUNT: Record<(typeof BOROUGHS)[number], number> = { Manhattan: 12, Bronx: 12, Brooklyn: 18, Queens: 14, "Staten Island": 3 };
+const orList = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} or ${xs.at(-1)}`);
+const boroughsWithCd = (n: number) => BOROUGHS.filter((b) => n >= 1 && n <= CD_COUNT[b]);
+
+/** A number with "CD", "CB" or "District" but no borough and no "Council": it names no one district (#75). */
+const BARE_DISTRICT = /^(?:community\s+(?:district|board)|cd|cb|district|board)\s*-?\s*(?:#|no\.?)?\s*(\d{1,2})$/i;
+
+/** The error for a bare "CD 4": the question to ask the person, or null when the number fits no community district. */
+function askWhichDistrict(said: string, n: number): string | null {
+  const boroughs = boroughsWithCd(n);
+  if (!boroughs.length) return null;
+  return (
+    `'${said}' does not say which district. Ask the person which they mean, and do not pick one for them: ` +
+    `City Council District ${n}, or Community District ${n} in ${orList(boroughs)}? ` +
+    `Then give community_district with the borough (for example ${boroughs[0]} ${n}), or, on a tool that takes it, council_district ${n}.`
+  );
+}
+
+/**
+ * Which district an answer is for, and what else its number could mean. A tool cannot see the
+ * person's words, so a guess made before the call shows only if the answer says this (#75).
+ * Null when the number is not shared: Council districts 19 to 51, and Joint Interest Areas.
+ */
+export function districtMeaning(d: District): string | null {
+  const n = d.geo === "cc" ? d.id : d.id % 100;
+  const boroughs = boroughsWithCd(n);
+  if (d.jia || !boroughs.length) return null;
+  const others = boroughs.filter((b) => d.geo === "cc" || b !== d.borough);
+  const cds = others.length ? `Community District ${n} in ${orList(others)}` : "";
+  const [mine, rest] =
+    d.geo === "cc"
+      ? [`City Council District ${n}`, cds]
+      : [`${d.borough} Community District ${n} (${code(d.id)})`, [`City Council District ${n}`, cds].filter(Boolean).join(", or ")];
+  return `This answer is for ${mine}. "CD ${n}" alone can also mean ${rest}. If the person did not say which, ask them before giving these numbers.`;
+}
+
 const code = (id: number) => `${["MN", "BX", "BK", "QN", "SI"][Math.floor(id / 100) - 1]}${String(id % 100).padStart(2, "0")}`;
 
 /**
@@ -100,6 +137,9 @@ const code = (id: number) => `${["MN", "BX", "BK", "QN", "SI"][Math.floor(id / 1
  */
 export function parseCommunityDistrict(v: number | string): number {
   const s = String(v).trim().replace(/\s+/g, " ");
+  const bare = /^\d{1,2}$/.test(s) ? s : BARE_DISTRICT.exec(s)?.[1];
+  const ask = bare ? askWhichDistrict(s, Number(bare)) : null;
+  if (ask) throw new Error(`${ask} ${CD_FORMS}`);
   if (/^\d{1,3}$/.test(s)) return Number(s);
   const a = CD_BOROUGH_FIRST.exec(s);
   const b = a ? null : CD_NUMBER_FIRST.exec(s);
@@ -112,6 +152,9 @@ export function parseCommunityDistrict(v: number | string): number {
 function toCouncilId(v: number | string): number {
   const s = String(v).trim().replace(/^(?:(?:nyc\s+)?(?:city\s+)?council\s+)?(?:district\s*)?(?:#|no\.?)?\s*/i, "");
   if (!/^\d{1,2}$/.test(s)) {
+    const bare = BARE_DISTRICT.exec(s);
+    const ask = bare && askWhichDistrict(s, Number(bare[1]));
+    if (ask) throw new Error(ask);
     throw new Error(`'${v}' is not a Council district. Give its number, 1 to 51 (for example 7 or 'Council District 7').`);
   }
   return Number(s);
@@ -158,6 +201,8 @@ export function districtOut(d: District) {
 
 export function districtCaveats(d: District, m: BoardStatManifest): string[] {
   const out: string[] = [];
+  const meaning = districtMeaning(d);
+  if (meaning) out.push(meaning);
   if (d.jia) out.push(`${d.label} is a Joint Interest Area (a park or other area outside every community district), not a community district.`);
   if (d.geo === "cc") {
     const v = (m.sources?.council_districts as { version?: string } | undefined)?.version;
@@ -551,11 +596,11 @@ export const DISTRICT_JSON = {
   community_district: {
     type: ["integer", "string"],
     description:
-      "306, BK06 or 'Brooklyn 6' (all forms: server instructions). Not with council_district.",
+      "306, BK06 or 'Brooklyn 6' (all forms: server instructions). Not with council_district. If the person said only 'CD 6', ask first: which borough, or City Council?",
   },
   council_district: {
     type: ["integer", "string"],
-    description: "Council district, 1 to 51. Not with community_district.",
+    description: "City Council district, 1 to 51. Not with community_district. If the person said only 'CD 6', ask first.",
   },
 } as const;
 
@@ -678,6 +723,9 @@ function label(m: BoardStatManifest, geo: Geo, id: number): string {
 
 export async function findDistrict(src: Source, args: z.infer<z.ZodObject<typeof FIND_SHAPE>>) {
   const data = await pin(src);
+  const bare = BARE_DISTRICT.exec(args.address.trim());
+  const ask = bare && askWhichDistrict(args.address.trim(), Number(bare[1]));
+  if (ask) throw new Error(`find_district looks up street addresses, not district numbers. ${ask}`);
   const { spelling, hits, manifest, boroughFromText } = await findAddress(data, args.address, args.borough);
   const m = manifest.manifest;
   const caveats = [
@@ -1559,6 +1607,8 @@ export async function boardstatLink(src: Source, args: z.infer<z.ZodObject<typeo
     status: args.status,
   };
   const notes = p ? p.notes : [`No dates were given, so the page opens with its own default dates (${m.window.default_start ?? m.window.start} to ${m.window.end}).`];
+  const meaning = districtMeaning(d);
+  if (meaning) notes.push(meaning);
   if (f.agency) notes.push("The agency code is passed as given; BoardStat shows nothing if no request in the district has that agency.");
   return districtEnvelope({
     manifest: mr,

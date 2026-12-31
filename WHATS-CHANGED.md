@@ -10,11 +10,11 @@ To report a bug in this server or ask for a new feature, [open an issue on GitHu
 ## Unreleased: Answers say what a number covers and what was left out
 
 - **Tags:** MCP, Correction
-- **What changed:** Answers for a community district carry a note about requests that could not be placed on BoardStat's map. The number in it is a total for all years since 2020, but the note did not say so, and it could be read as a count for the dates you asked about. It now gives its dates and says it is a total. The other counts did not change.
-- **If you used the old numbers:** If you quoted a number of "requests with no usable location" next to a count for a week, a month or a year, it was the total since 2020, not for that period.
+- **What changed:** Answers for a community district carry a note about requests that could not be placed on BoardStat's map. The number in it is a total for all years since 2020, but the note did not say so, and it could be read as a count for the dates you asked about. It now gives its dates and says it is a total. The other counts did not change. Also, "CD 4" can mean City Council District 4 or Community District 4 in four boroughs, and AI assistants picked one without asking. The server now tells them to ask you first, and an answer says which district it is for.
+- **If you used the old numbers:** If you quoted a number of "requests with no usable location" next to a count for a week, a month or a year, it was the total since 2020, not for that period. If you asked about a "CD" by number alone, check which district the answer was for.
 - **Who it affects:** Anyone who asks about 311 requests in a community district.
 - **MCP version:** [nyc-311-mcp 1.8.0](CHANGELOG.md)
-- **More detail:** [The issue](https://github.com/BetaNYC/nyc-311-mcp/issues/74) · [Release notes](CHANGELOG.md)
+- **More detail:** [The number in the note](https://github.com/BetaNYC/nyc-311-mcp/issues/74) · [Which CD 4](https://github.com/BetaNYC/nyc-311-mcp/issues/75) · [Release notes](CHANGELOG.md)
 
 ## 2026-12-29: The server can show short notes from BetaNYC
 

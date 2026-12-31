@@ -21,7 +21,10 @@ import { toolListSize } from "../dist/betanyc-tools.js";
 // Shared module 1.5.1: 46,229. get_service_request_list sending long lists in batches (#49
 // review), 2026-11-18: 46,375. Its description gained the 45-second limit and the 429 stop (#49
 // review, round 2), 2026-11-18: 46,436 with shared module 1.5.2, so the budget is unchanged.
-const BUDGET_CHARS = 47_000;
+// Raised on purpose 2026-12-30 (#75): the ask-first rule for a bare "CD 4", in the instructions and
+// beside every district parameter, because some apps do not pass the instructions on. Measured
+// 48,537 characters.
+const BUDGET_CHARS = 50_000;
 // The shared tools come from betanyc-tools.ts, copied unchanged, so they are not trimmed
 // here; they get their own cap. about_data measured 4,760 characters at shared module 1.3.2 and
 // 5,538 at 1.3.5 (its output schema gained the error-route fields); the cap is that plus ~15%.

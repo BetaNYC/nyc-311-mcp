@@ -1477,6 +1477,7 @@ async function howToReportInner(args: z.infer<z.ZodObject<typeof HOW_SHAPE>>, cl
         problem: lead.problem_type,
         last_days: args.last_days ?? 365,
       } as Parameters<typeof problemTrend>[1]);
+      const meaning = env.caveats.find((c) => c.startsWith("This answer is for ")); // districtMeaning (#75)
       const d = env.data as { district: unknown; period: unknown; problem: string; requests: number };
       in_your_district = {
         problem: d.problem,
@@ -1485,11 +1486,14 @@ async function howToReportInner(args: z.infer<z.ZodObject<typeof HOW_SHAPE>>, cl
         requests: d.requests,
         boardstat_url: env.boardstat_url,
         data_as_of: env.data_as_of,
+        ...(meaning ? { which_district: meaning } : {}),
         note: "Reports to 311 of this problem type in the district, from BoardStat (NYC Open Data). Reports, not problems. problem_trend gives the month by month.",
         ...(env.stale ? { warning: env.warning } : {}),
       };
     } catch (err) {
-      in_your_district = { problem: lead.problem_type, note: `Not counted: ${cleanWarning(err)}` };
+      // Room for the whole question and an example (#75), but not for more of a long text typed as a district.
+      const typed = String(args.community_district ?? args.council_district);
+      in_your_district = { problem: lead.problem_type, note: `Not counted: ${cleanWarning(err, typed.length > 40 ? undefined : 800)}` };
     }
   }
 
