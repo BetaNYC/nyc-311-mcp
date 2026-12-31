@@ -177,7 +177,8 @@ text. An article whose text says something holds "right now", "currently" or "at
 Without `NYC_311_API_KEY`, a saved copy still answers and the warning says the key is not set.
 
 **Privacy.** The description is not stored, logged, or sent anywhere; only 311 content is fetched. The
-answer shows back the words it recognized, without any phone number or email address in them. The no-match search link carries the recognized words, not the description. ZIP codes in
+answer shows back the words it recognized, without phone numbers (ten digits, in any script) or
+email addresses. One written another way, such as spelled out, is not caught. The no-match search link carries the recognized words, not the description. ZIP codes in
 article text (mailing addresses) are redacted, and the answer is checked for any left.
 
 ## Ways to report, as the tool states them

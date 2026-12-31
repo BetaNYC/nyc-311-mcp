@@ -23,7 +23,7 @@ import { assertNoZip, redactZip, scrubZipValues } from "./envelope.js";
 import { contentClient, PORTAL, type Article, type ContentClient } from "./content-311.js";
 import { BOROUGHS, boardstatData } from "./district-tools.js";
 import { AGENCY_DEPENDS, AGENCY_NOT_LISTED, articleSaysMore, howToReport, leftOutNote, MAX_PROBLEMS, REACH_311, splitProblems, stem, stripContact, words } from "./how-to-report.js";
-import { ASSISTANT_INSTRUCTION, assessDanger, BUILT_IN_911, BUILT_IN_911_READ, emergencyLead, GENERIC_911, SAFETY_LINE, SAFETY_LINE_SOURCE } from "./emergency.js";
+import { asciiDigits, ASSISTANT_INSTRUCTION, assessDanger, BUILT_IN_911, BUILT_IN_911_READ, emergencyLead, GENERIC_911, SAFETY_LINE, SAFETY_LINE_SOURCE } from "./emergency.js";
 import { sodaClient, type SodaClient } from "./soda.js";
 import type { BoardStatData } from "./boardstat-data.js";
 
@@ -173,8 +173,9 @@ export function photoText(a: Article, max = 3): string[] {
 
 /** The person's text, with any email address or phone number left out, and no ZIP code. */
 export function cleanText(s: string): { text: string; contact_removed: boolean; zip_removed: boolean } {
-  let t = stripContact(s);
-  const contact_removed = t !== s;
+  const said = asciiDigits(s);
+  let t = stripContact(said);
+  const contact_removed = t !== said;
   const z = redactZip(t).replace(/\b(?:zip|zip code|postal code|zipcode)\s*[:#]?\s*(\[ZIP code removed\])/gi, "$1");
   const zip_removed = z !== t;
   t = z.replace(/\s*,?\s*\[ZIP code removed\]/g, "").replace(/\s+/g, " ").trim().replace(/^[,;]\s*/, "").replace(/[,;]$/, "");

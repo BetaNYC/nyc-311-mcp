@@ -573,7 +573,7 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 // Up to 4 marks or spaces of any kind between the parts, or none: apps type long and unbreakable dashes too.
 // Not a comma or semicolon, which make a list. A 311 request number (311-12345678) has 11 digits and is kept.
 const GAP = "[^\\p{L}\\p{N},;]{0,4}";
-const PHONE = new RegExp(`(?<!\\d)(?:\\+?1${GAP})?\\(?\\d{3}${GAP}\\d{3}${GAP}\\d{4}(?!\\d)`, "gu");
+const PHONE = new RegExp(`(?<!\\d)(?:\\+?1${GAP})?\\(?\\d{3}${GAP}\\d{3}${GAP}\\d{2}${GAP}\\d{2}(?!\\d)`, "gu");
 
 /** Text with any email address or phone number left out. A matched phrase can hold one ("blocking my 212-555-1234 hydrant"). */
 export const stripContact = (s: string) => s.replace(EMAIL, "[contact details left out]").replace(PHONE, "[contact details left out]");

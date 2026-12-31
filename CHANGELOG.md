@@ -29,7 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "A blocked hydrant" named with other problems is now its own problem. It used to be added to the
   text of the other reports.
 - `draft_311_report` also reads problems past the third for danger, each on its own.
-- A phone number typed without dashes or spaces (2125551234) is now left out of a draft like any other.
+- A phone number typed without dashes or spaces (2125551234), with long dashes, or in another script's
+  digits (Arabic, Bengali) is now left out of a draft like any other.
   `how_to_report` leaves phone numbers and email addresses out of the words it says it recognized.
 
 ### Security

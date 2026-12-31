@@ -75,8 +75,8 @@ test("a cut list of what the article says points to the article; an uncut one sa
 
 test("no phone number, email address or ZIP code in what was left out", async () => {
   const { draft, how } = await setup();
-  const SHOWN = /555|1234|example\.com|11215/;
-  for (const c of ["212-555-1234", "2125551234", "(212)555-1234", "+1 212 555 1234", "(212) - 555-1234", "212\u2011555\u20111234", "212\u2013555\u20131234", "212\u2014555\u20141234", "212\u00a0555\u00a01234", "212\u00b7555\u00b71234", "me@example.com", "11215"]) {
+  const SHOWN = /555|1234|12 34|example\.com|11215|[^\x00-\x7f]/; // no digit of another script either
+  for (const c of ["212-555-1234", "2125551234", "(212)555-1234", "+1 212 555 1234", "(212) - 555-1234", "212\u2011555\u20111234", "212\u2013555\u20131234", "212\u2014555\u20141234", "212\u00a0555\u00a01234", "212 555 12 34", "２１２-５５５-１２３４", "٢١٢-٥٥٥-١٢٣٤", "২১২-৫৫৫-১২৩৪", "１１２１５", "212\u00b7555\u00b71234", "me@example.com", "11215"]) {
     for (const d of [`graffiti call ${c}`, `blocking my ${c} hydrant`, `construction noise call ${c} at 2am`]) {
       const args = { description: `pothole, broken streetlight, garbage, ${d}` };
       const h = await how(args);
@@ -87,7 +87,7 @@ test("no phone number, email address or ZIP code in what was left out", async ()
     }
   }
   assert.equal((await how({ description: "pothole, broken streetlight, garbage, graffiti call 2125551234" })).problems_left_out.length, 1);
-  for (const keep of ["my request is 311-12345678", "134-25 226 Street, Queens", "units 100, 200, 3000", "since 2026-10-01"]) assert.equal(cleanText(keep).text, keep);
+  for (const keep of ["my request is 311-12345678", "134-25 226 Street, Queens", "units 100, 200, 3000", "since 2026-10-01 10:30"]) assert.equal(cleanText(keep).text, keep);
 });
 
 test("splitting off a blocked hydrant does not change how sure its match is", async () => {
