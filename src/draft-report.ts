@@ -280,7 +280,7 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
   // each on its own: "not urgent" in one field does not cancel danger named in another.
   // So is a problem past MAX_PROBLEMS, which is not matched on its own below.
   const split = splitProblems(args.description);
-  const leftOut = leftOutWords(split);
+  const leftOut = leftOutWords(split, args.description);
   const dangerWhole = assessDanger(args.description);
   const dangerOther = [args.details, args.when, ...split.slice(MAX_PROBLEMS)].map((t) => (t ? assessDanger(t) : null)).find((x) => x?.kinds.length) ?? null;
   const notDrafted = (first_line: string, emergency: unknown, extra: Record<string, unknown> = {}) =>
@@ -666,7 +666,7 @@ export const DRAFT_TOOLS = [
   {
     name: "draft_311_report",
     description:
-      `Draft a 311 report for the person to submit themselves: a short ready-to-paste text (problem, where, when, what they saw), the 311 Online article link to report it on, questions to ask them for anything missing (marked [add: …], never made up), Problem Detail options from the City's 2024 Service Level Agreements list (labeled old), what the City's article says about contact details and photos, and what happens next. Uses how_to_report's matching. Files nothing, sends nothing, and fills no form: the City does not publish each form's fields, so the form may ask for more. If the description suggests an emergency it does not draft and says to call 911. A description of several problems gets one draft each, for the first three; problems_left_out names the rest. Every answer and error starts with "${SAFETY_LINE}" ${ASSISTANT_INSTRUCTION}`,
+      `Draft a 311 report for the person to submit themselves: a short ready-to-paste text (problem, where, when, what they saw), the 311 Online article link to report it on, questions to ask them for anything missing (marked [add: …], never made up), Problem Detail options from the City's 2024 Service Level Agreements list (labeled old), what the City's article says about contact details and photos, and what happens next. Uses how_to_report's matching. Files nothing, sends nothing, and fills no form: the City does not publish each form's fields, so the form may ask for more. If the description suggests an emergency it does not draft and says to call 911. A description of several problems gets one draft each, for the first three; problems_left_out lists the rest. Every answer and error starts with "${SAFETY_LINE}" ${ASSISTANT_INSTRUCTION}`,
     inputSchema: {
       type: "object",
       additionalProperties: false,

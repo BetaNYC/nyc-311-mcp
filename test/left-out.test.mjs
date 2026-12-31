@@ -84,8 +84,9 @@ test("no phone number, email address or ZIP code in what was left out", async ()
 
 test("no piece of an email address cut at \"and\" or \"plus\" in what was left out", async () => {
   const { draft, how } = await setup();
-  for (const mail of ["john-and-jane@example.com", "john+plus@example.com", "john.and.jane@example.com", "john'and'jane@example.com", "john/also/jane@example.com", "john&and&jane@example.com", "john-and-jane-and-bob@example.com"]) {
-    for (const d of [`dead tree ${mail}, fell dead tree`, `sidewalk broken at ${mail}, cracked sidewalk`]) {
+  assert.deepEqual((await how({ description: "pothole, broken streetlight, garbage, dead tree fell, me@example.com" })).problems_left_out, ["one more problem"]);
+  for (const mail of ["john-and-jane@example.com", "john+plus@example.com", "john.and.jane@example.com", "john'and'jane@example.com", "john/also/jane@example.com", "john&and&jane@example.com", "john-and-jane-and-bob@example.com", "john-fell@example.com", "john.broken@example.com", "john-fell＠example.com"]) {
+    for (const d of [`dead tree ${mail}`, `dead tree ${mail}, fell dead tree`, `sidewalk broken at ${mail}, cracked sidewalk`]) {
       const args = { description: `pothole, broken streetlight, garbage, ${d}` };
       for (const r of [await how(args), await draft(args)]) assert.doesNotMatch(JSON.stringify([r.problems_left_out, r.problems_left_out_note, r.first_line]), /john|jane|bob|example/, d);
     }
