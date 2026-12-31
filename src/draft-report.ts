@@ -278,6 +278,9 @@ export async function draftReport(args: DraftArgs, client: ContentClient = conte
   }
 }
 
+/** Whether how_to_report's answer leads with 911: a danger, or a matched City article that itself says "Call 911". */
+const leadsWith911 = (m: Matched) => Boolean(m.emergency || (m.best_match && /^call 911\b/i.test(m.best_match.summary) && m.first_line === m.best_match.summary));
+
 async function draftReportInner(args: DraftArgs, client: ContentClient, soda: SodaClient, data: BoardStatData) {
   // `details` and `when` go into the paste text too, so they are read for danger as well,
   // each on its own: "not urgent" in one field does not cancel danger named in another.
@@ -307,8 +310,12 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
     whole = await howToReport({ description: args.description, borough: args.borough }, client, data);
     if (split.length > 1)
       for (const part of split.slice(0, MAX_PROBLEMS)) {
-        // One that cannot be read does not lose the others, or the 911 answer already in `whole`.
-        const match = await howToReport({ description: part.asked, borough: args.borough }, client, data).catch((error: unknown) => ({ error }));
+        const match = await howToReport({ description: part.asked, borough: args.borough }, client, data).catch((error: unknown) => {
+          // Neither a 911 answer already in hand nor the other drafts are lost to the lookup we added. Any other
+          // stands as an error: its article may be one that says to call 911, and then nothing is drafted.
+          if (!part.added && !leadsWith911(whole)) throw error;
+          return { error };
+        });
         each.push("error" in match ? { ...part, match: null, error: match.error } : { ...part, match });
       }
   } catch (err) {
@@ -326,14 +333,14 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
   // says "Call 911"). The answer is how_to_report's own 911 answer; for danger named only
   // in `details` or `when`, the City's built-in line for that danger.
   const flaggedPart = each.find((x) => assessDanger(x.asked).kinds.length || x.match?.emergency);
-  const cityCall911 = Boolean(whole.best_match && /^call 911\b/i.test(whole.best_match.summary) && whole.first_line === whole.best_match.summary);
-  if (dangerWhole.kinds.length || whole.emergency || flaggedPart || cityCall911 || dangerOther) {
+  const cityCall911 = each.find((x) => x.match && leadsWith911(x.match))?.match;
+  if (dangerWhole.kinds.length || leadsWith911(whole) || flaggedPart || cityCall911 || dangerOther) {
     const emergency =
       whole.emergency ??
       flaggedPart?.match?.emergency ??
       emergencyLead(dangerWhole.kinds.length ? dangerWhole : flaggedPart ? assessDanger(flaggedPart.asked) : dangerOther ?? assessDanger(args.description), BUILT_IN_911);
     if (emergency?.ka_number && !whole.emergency && !flaggedPart?.match?.emergency) emergency.source += ` (the City's words, built into this server as read ${BUILT_IN_911_READ})`;
-    return notDrafted(whole.emergency || cityCall911 ? whole.first_line : (flaggedPart?.match?.emergency ? flaggedPart.match!.first_line : (emergency?.call_911 ?? GENERIC_911)), emergency);
+    return notDrafted(leadsWith911(whole) ? whole.first_line : flaggedPart?.match?.emergency ? flaggedPart.match.first_line : (emergency?.call_911 ?? cityCall911?.first_line ?? GENERIC_911), emergency);
   }
 
   // The parts past MAX_PROBLEMS, named so the person can ask again (#58).
@@ -356,7 +363,7 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
     for (const [i, x] of each.entries()) {
       const ka = x.match?.best_match?.ka_number;
       if (!x.match) {
-        reports.push({ status: "not_looked_up", this_problem: cleanText(x.said).text, note: `${NOT_LOOKED_UP} ${cleanWarning(x.error).replace(SAFETY_LINE, "").trim()}` });
+        reports.push({ status: "not_looked_up", this_problem: cleanText(x.said).text, note: `${NOT_LOOKED_UP} ${cleanWarning(String((x.error as Error).message).replace(SAFETY_LINE, "").trim())}` });
       } else if (noArticle(x.match)) {
         reports.push({ status: "not_matched", this_problem: cleanText(x.said).text, note: "Couldn't match this part to a 311 article, so it has no draft. Ask how_to_report about it on its own, or browse list_311_categories." });
       } else if (ka && seen.has(ka)) {
@@ -367,9 +374,8 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
       }
     }
     const drafted = reports.some((r) => r.status === "drafted" || r.status === "not_a_311_report" || r.status === "no_exact_match");
-    const unread = each.find((x) => !x.match);
-    if (!drafted && unread) throw unread.error; // not "no match": nobody could look
-    if (!drafted) return noMatchAnswer(whole, leftOutFields);
+    const unread = reports.filter((r) => r.status === "not_looked_up");
+    if (!drafted) return noMatchAnswer(whole, { ...leftOutFields, ...(unread.length ? { not_looked_up: unread } : {}) });
   } else {
     reports.push(await oneReport(args.description, whole, args, client, sla, false));
   }
