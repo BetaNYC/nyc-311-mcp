@@ -408,3 +408,14 @@ test("a fiscal year cut to the data is labeled to date in every district answer 
   assert.equal(data.period.end, EXPECTED.last_day);
   assert.equal(data.period.label, `FY2027 to date (2026-07-01 to ${EXPECTED.last_day})`);
 });
+
+// #74: the unplaced-requests count is one number per district for all of BoardStat's data, so
+// the note must say its span, and say that it is not for the dates asked about.
+test("the note on requests BoardStat could not place names its span, whatever the period asked", async () => {
+  for (const last_days of [7, 30]) {
+    const { env } = await run("top_problems", { community_district: 101, last_days });
+    const notes = env.caveats.filter((c) => /could not place/.test(c));
+    assert.equal(notes.length, 1);
+    assert.match(notes[0], /There are 1,840 in all of BoardStat's data \(2020-01-01 to 2026-11-04\)\. That is a total for all years, not a count for the dates asked about\./);
+  }
+});
