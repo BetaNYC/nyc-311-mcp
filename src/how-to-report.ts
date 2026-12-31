@@ -1538,6 +1538,8 @@ async function howToReportInner(args: z.infer<z.ZodObject<typeof HOW_SHAPE>>, cl
     // first lines could not tell the two apart).
     first_line = NO_MATCH_LINE;
   }
+  // A problem nobody could look up may be one the City says to call 911 for.
+  if (others.some((o) => o.note) && !/\b911\b/.test(first_line)) first_line = `${GENERIC_911} ${first_line}`;
 
   const searchWords = [...q.terms.entries()].filter(([, w]) => w > 1).map(([t]) => t).slice(0, 6);
   const no_match = !noMatch

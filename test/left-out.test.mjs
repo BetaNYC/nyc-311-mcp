@@ -166,12 +166,19 @@ test("a later problem whose article cannot be read does not lose the 911 answer,
   assert.equal(other.reports[2].this_problem, "blocked hydrant");
   assert.match(other.reports[2].note, /^311's articles for this problem could not be read just now\. Ask again about it on its own\. offline$/);
   assert.match(other.first_line, /911/);
+  assert.match((await how({ description: "pothole, garbage on the sidewalk, blocked hydrant" })).first_line, /call 911\. .*Best match/);
+  // No other problem has a draft: the closest articles, and what could not be looked up.
+  const none = await draft({ description: "dog poop on sidewalk, sewer backed up, blocked hydrant" });
+  assert.equal(none.drafted, false);
+  assert.ok(none.alternatives.length);
+  assert.match(none.first_line, /911/);
+  assert.deepEqual(none.not_looked_up.map((r) => r.this_problem), ["blocked hydrant"]);
   // The first problem's own article is the answer: without it, still an error.
   await assert.rejects(how({ description: "blocked hydrant" }), /offline/);
 });
 
 test("a later problem whose City article says to call 911 stops the draft, also when it is read only the second time", async () => {
-  const { client, draft } = await setup();
+  const { client, draft, how } = await setup();
   const description = "pothole, my landlord locked me out";
   const d = await draft({ description });
   assert.equal(d.drafted, false);
@@ -187,6 +194,7 @@ test("a later problem whose City article says to call 911 stops the draft, also 
   assert.match((await draft({ description })).first_line, /^Call 911 to report an eviction/);
   failures = Infinity;
   await assert.rejects(draft({ description }), /911.*offline/);
+  assert.match((await how({ description })).first_line, /call 911/);
 });
 
 test("a tax lot number (BBL) is kept, and a phone number after the letters is not", () => {

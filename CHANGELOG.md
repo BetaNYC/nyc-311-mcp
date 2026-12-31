@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `draft_311_report` makes no draft when the City's article for any of the problems says to call 911,
   not only the first ("pothole, my landlord locked me out").
 - When 311's article for a second or third problem cannot be read, `how_to_report` still answers the
-  others and says which problem to ask about again. It used to be an error.
+  others, names 911 first, and says which problem to ask about again. It used to be an error.
 - A phone number typed without dashes or spaces (2125551234), with long dashes, or in another script's
   digits (Arabic, Bengali) is now left out of a draft like any other.
   `how_to_report` leaves phone numbers and email addresses out of the words it says it recognized.
