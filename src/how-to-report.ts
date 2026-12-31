@@ -275,10 +275,6 @@ export const CONCEPTS: Concept[] = [
   // A parking meter: the City's Parking Meter Complaint or Request (KA-01240), not Illegal Parking.
   { when: /\b(parking )?meters?\b|\bmuni-?meters?\b/, unless: /\bwater meters?\b/, terms: ["parking", "meter", "complaint"], weight: 3, against: ["illegal"], categories: ["Parking"], family: "meter" },
   { when: /\bhydrant/, terms: ["hydrant"], weight: 2, categories: ["Water", "Sidewalks"] },
-  // A blocked hydrant is a parking problem of its own, not context for the others named with it: "pothole,
-  // broken streetlight, blocked hydrant, garbage" put the hydrant in the other three drafts (#58).
-  // No search words of its own: the entry above has them, and a second copy made a close match look strong.
-  { when: /\b(block(ed|ing)?|obstruct(ed|ing)?)\b[^.]{0,20}\bhydrant|\bhydrant\b[^.]{0,20}\b(blocked|obstructed)\b/, unless: /\b(snow\w*|ice|icy)\b/, terms: [], family: "parking" },
   { when: /\bdriveway/, terms: ["driveway", "blocked"], weight: 3, against: ["commercial"], categories: ["Parking"], family: "parking" },
   // Stage 8 stress set: "a car with flat tires has been sitting on my street for a month" found nothing.
   { when: ABANDONED_VEHICLE, unless: /\babandoned (dogs?|cats?|animals?|pets?|puppy|puppies|kittens?)\b/, terms: ["abandoned", "vehicle"], weight: 3, categories: ["Tickets & Tows", "Parking"], family: "parking" },
@@ -592,7 +588,7 @@ export function parseQuery(description: string): Query {
   for (const [i, c] of CONCEPTS.entries()) {
     const m = text.match(c.when);
     if (!m || (c.unless && c.unless.test(text)) || (c.onlyIf && !c.onlyIf(text))) continue;
-    if (c.terms.length) matched.push(m[0].trim()); // words searched for; an entry with none only splits problems
+    matched.push(m[0].trim());
     const from = `c${i}`;
     if (c.family) problemSources.add(from);
     for (const t of c.terms) add(t, c.weight ?? 2, c.synonyms ? from : `${from}:${stem(t)}`);
@@ -637,25 +633,36 @@ export const PLACES: { id: string; said: RegExp; option: RegExp; isPublic: boole
 
 const SPANISH = /[áéíóúñ¿¡]|\b(ruido|vecin[oa]s?|calefaccion|basura|baches?|cucarachas|apartamento|edificio|hay|muy|los|del|tengo|necesito)\b/;
 
+// A blocked hydrant is a problem of its own, not context for the others named with it: "pothole, broken
+// streetlight, blocked hydrant, garbage" put the hydrant in the other three drafts (#58). Only for splitting:
+// as a search word it made a close match look strong. Snow at a hydrant is a snow problem.
+const BLOCKED_HYDRANT = /\b(block(ed|ing)?|obstruct(ed|ing)?)\b[^.]{0,20}\bhydrant|\bhydrant\b[^.]{0,20}\b(blocked|obstructed)\b/;
+const SNOW = /\b(snow\w*|ice|icy)\b/;
+
 /**
  * A description with more than one problem, split into one description per kind of
  * problem ("no hot water and the elevator is broken" → the hot water, the elevator).
  * Parts with no kind of their own ("my building", "the landlord won't fix it") go with
  * each. Returns one part when there is only one kind, and every part when there are more:
  * a caller that answers only the first MAX_PROBLEMS says which it left out (leftOutNote, #58).
+ * `hydrantApart` false keeps a blocked hydrant with the other problems, for the danger check:
+ * its words can be what makes a danger clear.
  */
-export function splitProblems(description: string): string[] {
+export function splitProblems(description: string, hydrantApart = true): string[] {
   const parts = normalize(description).split(/\s*(?:,|;|\band also\b|\balso\b|\bplus\b|\band\b|\by también\b|\by\b)\s*/).filter((x) => x.length > 1);
   if (parts.length < 2) return [description];
-  const fam = parts.map((p) => parseQuery(p).families);
+  const fam = parts.map((p) => {
+    const { families } = parseQuery(p);
+    return hydrantApart && !families.length && BLOCKED_HYDRANT.test(p) && !SNOW.test(p) ? ["parking"] : families;
+  });
   const kinds = [...new Set(fam.flat())];
   if (kinds.length < 2) return [description];
-  // Joined with a comma, so a number at the end of one part does not run into the next.
-  const context = parts.filter((_, i) => fam[i].length === 0).join(", ");
+  // Joined with a space: the danger check reads each part, and a comma would cut "baby not, breathing" in two.
+  const context = parts.filter((_, i) => fam[i].length === 0).join(" ");
   const out: string[] = [];
   for (const k of kinds) {
     const own = parts.filter((_, i) => fam[i][0] === k);
-    if (own.length) out.push([...own, context].filter(Boolean).join(", "));
+    if (own.length) out.push([...own, context].filter(Boolean).join(" "));
   }
   return out.length > 1 ? out : [description];
 }

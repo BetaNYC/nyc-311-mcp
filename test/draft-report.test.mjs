@@ -88,7 +88,7 @@ test("review: the 10 harder cases", async () => {
   assert.match(by.T8.out.first_line, /^This sounds like 2 problems/);
   // The parts are how_to_report's splitProblems parts: lower case, with the joining "and"
   // dropped ("trash litter"). A known weak spot, listed in docs/draft-a-report.md.
-  assert.deepEqual(by.T9.out.reports.map((r) => r.this_problem), ["trash, litter all over the sidewalk", "someone is blocking my driveway"]);
+  assert.deepEqual(by.T9.out.reports.map((r) => r.this_problem), ["trash litter all over the sidewalk", "someone is blocking my driveway"]);
 });
 
 // ─── emergencies ──────────────────────────────────────────────────────────────

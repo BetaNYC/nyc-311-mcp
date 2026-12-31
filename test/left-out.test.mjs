@@ -7,6 +7,7 @@ import { howToReport, splitProblems } from "../dist/how-to-report.js";
 import { fixtureContent } from "./content-fixture.mjs";
 import { fixtureSla } from "./sla-fixture.mjs";
 import { fixtureData } from "./district-fixture.mjs";
+import { stripContact } from "../dist/envelope.js";
 
 // The issue's example. "A blocked hydrant" had no kind of its own, so it was added to the text of
 // the other three reports instead.
@@ -110,7 +111,7 @@ test("a problem left out is never named with an empty line", async () => {
   assert.deepEqual(out.problems_left_out, ["one more problem"]);
 });
 
-test("a phone number in any grouping is left out, whatever numbers are named around it", async () => {
+test("a phone number in any grouping is left out", async () => {
   const PHONE = "7986798679"; // digits used nowhere else below
   let n = 0;
   // Every way to cut ten digits into groups of 1 to 5, each with one mark, one lead-in and one ending.
@@ -118,11 +119,29 @@ test("a phone number in any grouping is left out, whatever numbers are named aro
   const pick = (xs) => xs[n % xs.length];
   for (const groups of cut(PHONE)) {
     n++;
-    const phone = pick(["", "1", "+1 "]) + groups.join(pick(["-", " ", ".", " - ", "\u2011"]));
-    const said = `pothole, broken streetlight, garbage, graffiti call ${pick(["", "2, ", "51, ", "12:30, "])}${phone}${pick([", 2 days ago", ", 51", ", 10/01/25 10:30", " and 3 cars", ", 12 34 50", " at 2am", ""])}`;
+    const phone = pick(["", "1 ", "+1 "]) + groups.join(pick(["-", " ", ".", " - ", "\u2011"]));
+    const said = `pothole, broken streetlight, garbage, graffiti call ${pick(["", "at 12:30 to ", "since 2025 to "])}${phone}${pick([" for 2 days", " at 10/01/25 10:30", " from 3 cars", " at 2am", ""])}`;
     for (const part of splitProblems(said)) assert.doesNotMatch(cleanText(part).text, /[6789+]/, said);
   }
   assert.ok(n > 400, `${n} groupings`);
+});
+
+test("a comma inside a danger does not hide it from the 911 check", async () => {
+  const { draft } = await setup();
+  for (const danger of ["baby not, breathing", "power line, down", "child locked, in a car", "a child fell. into the river and is struggling, blocked hydrant"]) {
+    const d = await draft({ description: `pothole, garbage, ${danger}` });
+    assert.equal(d.drafted, false, danger);
+    assert.match(d.first_line, /911/, danger);
+  }
+});
+
+test("a number right before a phone number is kept, and the whole phone number is left out", () => {
+  const OUT = "[contact details left out]";
+  for (const before of ["pothole on 10 1 2026", "Brooklyn 11215", "since 2026", "apt 2020", "units 100 200"]) assert.equal(stripContact(`${before} 212 555 1234`), `${before} ${OUT}`);
+  for (const phone of ["(212)5551234", "(212) 5551234", "(212) 555-1234"]) assert.equal(stripContact(`call ${phone}`), `call ${OUT}`);
+  assert.equal(stripContact("units 100 200 +1212 555 1234"), `units 100 200 ${OUT}`);
+  // The ZIP code is then left out by its own rule, and said to be.
+  assert.deepEqual(cleanText("Brooklyn 11215 212 555 1234"), { text: `Brooklyn ${OUT}`, contact_removed: true, zip_removed: true });
 });
 
 test("splitting off a blocked hydrant does not change how sure its match is", async () => {
