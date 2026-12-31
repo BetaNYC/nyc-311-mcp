@@ -123,7 +123,7 @@ export function optionText(o: DetailOption): string {
 /** Past this many options, Additional Details come only for the likely option and one asked for (#57). */
 export const FULL_OPTIONS_MAX = 20;
 const optionShort = (o: DetailOption) =>
-  `${optionText({ ...o, additional_details: [] })}${o.additional_details.length ? ` [${o.additional_details.length} Additional Details]` : ""}`;
+  `${optionText({ ...o, additional_details: [] })}${o.additional_details.length ? ` [${o.additional_details.length} Additional Detail${o.additional_details.length === 1 ? "" : "s"}]` : ""}`;
 
 // Words that say where, not what ("my block" is not "Blocked - Construction").
 const PLACE_WORDS = new Set(["block", "corner", "near", "front", "side", "area", "place", "thing", "across", "next", "outside", "inside"]);
@@ -629,11 +629,11 @@ async function oneReport(said: string, match: Matched, args: DraftArgs, client: 
       problem_detail_options: options.length
         ? {
             as_of: sla!.rows_updated,
-            label: `From the City's 311 Service Level Agreements dataset, last updated ${sla!.rows_updated}. Old: the form's choices may differ. In brackets, the time the agency committed to respond in, as of then, not a promise of when it will be handled.`,
+            label: `From the City's 311 Service Level Agreements dataset, last updated ${sla!.rows_updated}. Old: the form's choices may differ. In round brackets, the time the agency committed to respond in, as of then, not a promise of when it will be handled.`,
             count: options.length,
             options: options.map((o) => (inFull(o) ? optionText(o) : optionShort(o))),
             ...(short ? { shortened: "Every option is listed. To keep this answer short, most show only how many Additional Details they have. To see them for one option, call again with problem_detail set to its name." } : {}),
-            ...(wanted && !asked ? { problem_detail_not_found: `'${cleanText(args.problem_detail!).text}' is not one of these options. Give a name exactly as listed, without the brackets.` } : {}),
+            ...(short && wanted && !asked ? { problem_detail_not_found: `'${cleanText(args.problem_detail!).text}' is not one of these options. If you meant one of them, give its name as listed, without the response time or the count after it.` } : {}),
           }
         : null,
     },
