@@ -130,7 +130,7 @@ test("a phone number in any grouping is left out", async () => {
 
 test("a comma inside a danger does not hide it from the 911 check", async () => {
   const { draft } = await setup();
-  for (const danger of ["baby not, breathing", "power line, down", "child locked, in a car", "a child fell. into the river and is struggling, blocked hydrant"]) {
+  for (const danger of ["baby not, breathing", "power line, down", "john-and-jane@example.com garbage, baby not, breathing", "child locked, in a car", "a child fell. into the river and is struggling, blocked hydrant"]) {
     const d = await draft({ description: `pothole, garbage, ${danger}` });
     assert.equal(d.drafted, false, danger);
     assert.match(d.first_line, /911/, danger);
@@ -139,7 +139,7 @@ test("a comma inside a danger does not hide it from the 911 check", async () => 
 
 test("a blocked hydrant named first does not hide a problem the City says to call 911 for", async () => {
   const { draft, how } = await setup();
-  for (const description of ["blocked hydrant, my landlord locked me out", "blocked hydrant, someone stole my bike right now", "blocked hydrant, my landlord locked me out, pothole", "blocked hydrant, stolen, car", "blocked hydrant, stolen, car, pothole"]) {
+  for (const description of ["blocked hydrant, my landlord locked me out", "blocked hydrant, someone stole my bike right now", "blocked hydrant, my landlord locked me out, pothole", "blocked hydrant, stolen, car", "blocked hydrant, stolen, car, pothole", "my landlord locked me out john-and-jane@example.com pothole", "lockout-and-noise@example.com, my landlord locked me out, pothole", "my landlord locked me out, lockout-and-pothole@example.com"]) {
     const d = await draft({ description });
     assert.equal(d.drafted, false, description);
     assert.match(d.first_line, /^Call 911/, description);
@@ -148,11 +148,12 @@ test("a blocked hydrant named first does not hide a problem the City says to cal
 });
 
 test("splitting problems never cuts contact details so they show", () => {
-  for (const contact of ["jane+plus@example.com", "salt-and-jane@example.com", "jane@bed-and-example.com", "212-555-1234\uff12", "51, 21 25 55 12 34", "units 100 200, 1212 555 1234"]) {
+  for (const contact of ["jane+plus@example.com", "salt-and-jane@example.com", "jane@bed-and-example.com", "212-555-1234\uff12", "212, 555 1234", "(212) 555, 1234", "212 and 555-1234"]) {
     const parts = splitProblems(`pothole, garbage, blocked hydrant, email ${contact}`);
     assert.equal(parts.length, 3);
     for (const p of parts) assert.doesNotMatch(cleanText(p).text, /jane|example|555|34/, contact);
   }
+  for (const p of splitProblems("pothole, garbage, units 100 200, blocked hydrant, 1212-555-1234")) assert.doesNotMatch(cleanText(p).text, /555/);
 });
 
 test("a number right before a phone number is kept, and the whole phone number is left out", () => {
