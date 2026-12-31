@@ -33,8 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `draft_311_report` also reads problems past the third for danger, each on its own.
 - `draft_311_report` makes no draft when the answer for any of the first three problems leads with the
   City's own "Call 911" line, not only the first ("pothole, my landlord locked me out"). As before, the
-  line does not lead for something that is over or keeps happening ("locked me out every weekend"). The
-  article for a problem past the third is not looked up; those are only read for words that mean danger.
+  line does not lead for something that is over or keeps happening ("locked me out every weekend"). A
+  problem past the third gets no article match of its own, but its danger words can still bring the
+  911 answer.
 - A phone number typed without dashes or spaces (2125551234), with long dashes, or in another script's
   digits (Arabic, Bengali) is now left out of a draft like any other.
   `how_to_report` leaves phone numbers and whole email addresses out of the words it says it recognized.
