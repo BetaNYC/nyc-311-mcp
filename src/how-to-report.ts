@@ -650,11 +650,12 @@ export function splitProblems(description: string): string[] {
   const fam = parts.map((p) => parseQuery(p).families);
   const kinds = [...new Set(fam.flat())];
   if (kinds.length < 2) return [description];
-  const context = parts.filter((_, i) => fam[i].length === 0).join(" ");
+  // Joined with a comma, so a number at the end of one part does not run into the next.
+  const context = parts.filter((_, i) => fam[i].length === 0).join(", ");
   const out: string[] = [];
   for (const k of kinds) {
     const own = parts.filter((_, i) => fam[i][0] === k);
-    if (own.length) out.push([...own, context].filter(Boolean).join(" "));
+    if (own.length) out.push([...own, context].filter(Boolean).join(", "));
   }
   return out.length > 1 ? out : [description];
 }

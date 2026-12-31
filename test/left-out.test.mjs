@@ -110,6 +110,21 @@ test("a problem left out is never named with an empty line", async () => {
   assert.deepEqual(out.problems_left_out, ["one more problem"]);
 });
 
+test("a phone number in any grouping is left out, whatever numbers are named around it", async () => {
+  const PHONE = "7986798679"; // digits used nowhere else below
+  let n = 0;
+  // Every way to cut ten digits into groups of 1 to 5, each with one mark, one lead-in and one ending.
+  const cut = (rest) => (rest ? [1, 2, 3, 4, 5].filter((k) => k <= rest.length).flatMap((k) => cut(rest.slice(k)).map((g) => [rest.slice(0, k), ...g])) : [[]]);
+  const pick = (xs) => xs[n % xs.length];
+  for (const groups of cut(PHONE)) {
+    n++;
+    const phone = pick(["", "1", "+1 "]) + groups.join(pick(["-", " ", ".", " - ", "\u2011"]));
+    const said = `pothole, broken streetlight, garbage, graffiti call ${pick(["", "2, ", "51, ", "12:30, "])}${phone}${pick([", 2 days ago", ", 51", ", 10/01/25 10:30", " and 3 cars", ", 12 34 50", " at 2am", ""])}`;
+    for (const part of splitProblems(said)) assert.doesNotMatch(cleanText(part).text, /[6789+]/, said);
+  }
+  assert.ok(n > 400, `${n} groupings`);
+});
+
 test("splitting off a blocked hydrant does not change how sure its match is", async () => {
   const { how } = await setup();
   const out = await how({ description: "a car blocking a fire hydrant" });
