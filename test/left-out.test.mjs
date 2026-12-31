@@ -153,7 +153,15 @@ test("splitting problems never cuts contact details so they show", () => {
     assert.equal(parts.length, 3);
     for (const p of parts) assert.doesNotMatch(cleanText(p).text, /jane|example|555|34/, contact);
   }
-  for (const p of splitProblems("pothole, garbage, units 100 200, blocked hydrant, 1212-555-1234")) assert.doesNotMatch(cleanText(p).text, /555/);
+  for (const d of ["units 100 200, blocked hydrant, 1212-555-1234", "call 212, 555-1234 blocked hydrant", "212, 555-1234 blocked hydrant", "blocked hydrant 212-555, 1234", "blocked hydrant 212, 555, 1234 blocked hydrant", "blocked hydrant, streetlight out, 212, 555-1234 blocked hydrant", "blocked hydrant call 212, 555-1234", "loud music call 212, 555-1234 graffiti", "graffiti call 212 555, 1234-jane@example.com"]) for (const p of splitProblems(`pothole, garbage, ${d}`)) assert.doesNotMatch(cleanText(p).text, /555/);
+});
+
+test("a draft of a split problem says contact details were left out", async () => {
+  const { draft } = await setup();
+  for (const said of ["jane+plus@example.com", "212, 555-1234"]) {
+    const { reports } = await draft({ description: `pothole, garbage, call ${said}` });
+    for (const r of reports) assert.match(r.contact.removed, /left out of the draft/, said);
+  }
 });
 
 test("a number right before a phone number is kept, and the whole phone number is left out", () => {
