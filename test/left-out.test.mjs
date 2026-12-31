@@ -1,0 +1,197 @@
+// #58: an answer that leaves something out says so. A fourth problem in one description got no
+// report and no word; quoted article lists were cut with no note. No network: recorded articles.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cleanText, contactText, draftReport, photoText, whatYouNeed } from "../dist/draft-report.js";
+import { howToReport, splitProblems } from "../dist/how-to-report.js";
+import { fixtureContent } from "./content-fixture.mjs";
+import { fixtureSla } from "./sla-fixture.mjs";
+import { fixtureData } from "./district-fixture.mjs";
+import { stripContact } from "../dist/envelope.js";
+
+const FOUR = "Pothole on my corner, a broken streetlight, graffiti on the wall and garbage left on the sidewalk";
+
+async function setup() {
+  const { client } = await fixtureContent();
+  const { soda } = await fixtureSla();
+  const { data } = await fixtureData();
+  return { client, draft: (args) => draftReport(args, client, soda, data), how: (args) => howToReport(args, client, data) };
+}
+
+test("draft_311_report names a fourth problem it did not draft", async () => {
+  const { draft } = await setup();
+  const out = await draft({ description: FOUR, location: "7th Avenue and 9th Street", borough: "Brooklyn" });
+  assert.equal(out.reports.length, 3);
+  assert.deepEqual(out.problems_left_out, ["sidewalk, garbage"]);
+  assert.equal(out.problems_left_out_note, "You named 4 problems; this answer covers the first 3. Ask again for the rest: sidewalk, garbage.");
+  assert.match(out.first_line, /^This sounds like 4 problems;/);
+  assert.ok(out.first_line.includes(out.problems_left_out_note));
+  const three = await draft({ description: "a pothole on my corner, a broken streetlight and garbage left on the sidewalk" });
+  assert.equal("problems_left_out" in three, false);
+});
+
+test("how_to_report names a fourth problem it did not match", async () => {
+  const { how } = await setup();
+  const out = await how({ description: FOUR });
+  assert.equal(out.other_problems.length, 2);
+  assert.equal(out.problems_left_out.length, 1);
+  assert.deepEqual(out.problems_left_out, ["sidewalk, garbage"]);
+  assert.match(out.problems_left_out_note, /^You named 4 problems; this answer covers the first 3\. Ask again for the rest: sidewalk, garbage\.$/);
+  assert.equal("problems_left_out" in (await how({ description: "a pothole and a broken streetlight" })), false);
+});
+
+test("a danger named in a problem past the third still stops the draft", async () => {
+  const { draft } = await setup();
+  const out = await draft({ description: "a pothole, a broken streetlight, garbage on the sidewalk, graffiti on the wall and I smell gas" });
+  assert.equal(out.drafted, false);
+  assert.match(out.first_line, /911/);
+});
+
+test("a cut list of what the article says points to the article; an uncut one says nothing", async () => {
+  const { client, draft } = await setup();
+  // KA-02134 Lead Paint has five sentences about contact details; four are quoted.
+  const a = (await client.article("KA-02134")).value;
+  assert.equal(contactText(a).length, 4);
+  assert.equal(contactText(a, Infinity).length, 5);
+  const lead = (await draft({ description: "lead paint in my apartment" })).reports[0];
+  assert.equal(lead.report_at.ka_number, "KA-02134");
+  assert.equal(lead.article_says_more, `The article says more about contact details than is quoted here; see ${lead.report_at.portal_url}.`);
+  assert.equal("article_says_more" in (await draft({ description: "a pothole on my block" })).reports[0], false);
+  // The other two lists, on a made-up article, as no recorded one is long enough.
+  const long = { sections: [{ text: ["What You Need", ...Array.from({ length: 10 }, (_, i) => `• Item ${i}.`), ...Array.from({ length: 5 }, (_, i) => `You can upload photo ${i}.`)].join("\n") }] };
+  assert.equal(whatYouNeed(long).length, 8);
+  assert.ok(whatYouNeed(long, Infinity).length > 8);
+  assert.equal(photoText(long).length, 3);
+  assert.equal(photoText(long, Infinity).length, 5);
+});
+
+test("no phone number, email address or ZIP code in what was left out", async () => {
+  const { draft, how } = await setup();
+  const SHOWN = /555|1234|12 34|5 5 5|example\.com|11215|[^\x00-\x7f]/; // no digit of another script either
+  for (const c of ["212-555-1234", "2125551234", "(212)555-1234", "+1 212 555 1234", "(212) - 555-1234", "212\u2011555\u20111234", "212\u2013555\u20131234", "212\u2014555\u20141234", "212\u00a0555\u00a01234", "212 555 12 34", "21 25 55 12 34", "2 1 2 5 5 5 1 2 3 4", "２１２-５５５-１２３４", "٢١٢-٥٥٥-١٢٣٤", "২১২-৫৫৫-১২৩৪", "１１２１５", "212\u00b7555\u00b71234", "me@example.com", "11215"]) {
+    for (const d of [`graffiti call ${c}`, `blocking my ${c} hydrant`, `construction noise call ${c} at 2am`]) {
+      const args = { description: `pothole, broken streetlight, garbage, ${d}` };
+      const h = await how(args);
+      const words = (h.other_problems ?? []).map((x) => x.for_words);
+      assert.doesNotMatch(JSON.stringify([h.problems_left_out, h.problems_left_out_note, h.searched, words]), SHOWN, d);
+      const r = await draft(args);
+      assert.doesNotMatch(JSON.stringify([r.problems_left_out, r.problems_left_out_note, r.first_line]), SHOWN, d);
+    }
+  }
+  assert.equal((await how({ description: "pothole, broken streetlight, garbage, graffiti call 2125551234" })).problems_left_out.length, 1);
+  for (const keep of ["my request is 311-12345678", "134-25 226 Street, Queens", "units 100, 200, 3000", "since 2026-10-01 10:30", "10/01/26 10:30"]) assert.equal(cleanText(keep).text, keep);
+});
+
+test("no piece of an email address cut at \"and\" or \"plus\" in what was left out", async () => {
+  const { draft, how } = await setup();
+  assert.deepEqual((await how({ description: "pothole, broken streetlight, garbage, dead tree fell, me@example.com" })).problems_left_out, ["one more problem"]);
+  for (const mail of ["john-and-jane@example.com", "john+plus@example.com", "john.and.jane@example.com", "john'and'jane@example.com", "john/also/jane@example.com", "john&and&jane@example.com", "john-and-jane-and-bob@example.com", "john-fell@example.com", "john.broken@example.com", "john-fell＠example.com"]) {
+    for (const d of [`dead tree ${mail}`, `dead tree ${mail}, fell dead tree`, `sidewalk broken at ${mail}, cracked sidewalk`]) {
+      const args = { description: `pothole, broken streetlight, garbage, ${d}` };
+      for (const r of [await how(args), await draft(args)]) assert.doesNotMatch(JSON.stringify([r.problems_left_out, r.problems_left_out_note, r.first_line]), /john|jane|bob|example/, d);
+    }
+  }
+});
+
+test("leaving out contact details never touches the danger check, and a danger's own words have none", async () => {
+  const { draft, how } = await setup();
+  // A wide digit against the word: read as typed, "breathing" is still a word.
+  for (const description of ["pothole, baby not breathing２ minutes", "baby not breathing２ minutes"]) {
+    assert.match((await how({ description })).first_line, /911/, description);
+    const d = await draft({ description });
+    assert.equal(d.drafted, false, description);
+    assert.match(d.first_line, /911/, description);
+  }
+  const e = (await how({ description: "water leak call 212-555-1234 near outlet" })).emergency;
+  assert.ok(e.suggested_by.length);
+  assert.doesNotMatch(JSON.stringify(e.suggested_by), /555/);
+});
+
+test("a problem left out is never named with an empty line", async () => {
+  const { how } = await setup();
+  const out = await how({ description: "pothole, broken streetlight, garbage on the sidewalk, parking meter, water meter" });
+  assert.deepEqual(out.problems_left_out, ["one more problem"]);
+});
+
+test("a phone number in any grouping is left out", async () => {
+  const PHONE = "7986798679"; // digits used nowhere else below
+  let n = 0;
+  // Every way to cut ten digits into groups of 1 to 5, each with one mark, one lead-in and one ending.
+  const cut = (rest) => (rest ? [1, 2, 3, 4, 5].filter((k) => k <= rest.length).flatMap((k) => cut(rest.slice(k)).map((g) => [rest.slice(0, k), ...g])) : [[]]);
+  const pick = (xs) => xs[n % xs.length];
+  for (const groups of cut(PHONE)) {
+    n++;
+    const phone = pick(["", "1 ", "+1 "]) + groups.join(pick(["-", " ", ".", " - ", "\u2011"]));
+    const said = `pothole, broken streetlight, garbage, graffiti call ${pick(["", "at 12:30 to ", "since 2025 to "])}${phone}${pick([" for 2 days", " at 10/01/25 10:30", " from 3 cars", " at 2am", ""])}`;
+    for (const part of splitProblems(said)) assert.doesNotMatch(cleanText(part).text, /[6789+]/, said);
+  }
+  assert.ok(n > 400, `${n} groupings`);
+});
+
+test("a comma inside a danger does not hide it from the 911 check", async () => {
+  const { draft } = await setup();
+  for (const danger of ["baby not, breathing", "power line, down", "john-and-jane@example.com garbage, baby not, breathing", "child locked, in a car", "a child fell. into the river and is struggling, blocked hydrant"]) {
+    const d = await draft({ description: `pothole, garbage, ${danger}` });
+    assert.equal(d.drafted, false, danger);
+    assert.match(d.first_line, /911/, danger);
+  }
+});
+
+test("a later problem whose City article says to call 911 stops the draft, and one that cannot be read is an error", async () => {
+  const { client, draft, how } = await setup();
+  const description = "pothole, my landlord locked me out";
+  const d = await draft({ description });
+  assert.equal(d.drafted, false);
+  assert.match(d.first_line, /^Call 911 to report an eviction/);
+  // A danger, also in another field, leads before the City's article for a later problem.
+  assert.match((await draft({ description, details: "I smell gas" })).first_line, /gas/i);
+  const read = client.article.bind(client);
+  let failures = 1;
+  client.article = async (ka) => {
+    if (ka === "KA-02518" && failures-- > 0) throw new Error("offline");
+    return read(ka);
+  };
+  // Unreadable once is enough: nobody can say then that it is not one of those.
+  await assert.rejects(draft({ description }), /911.*offline/);
+});
+
+test("a tax lot number (BBL) is kept, and a phone number after the letters is not", () => {
+  for (const keep of ["Pothole at BBL 1000010001", "bbl: 3012340056", "BBL #4-01234-0056"]) assert.equal(cleanText(keep).text, keep);
+  assert.doesNotMatch(cleanText("BBL 1000010001, call 2125551234").text, /555/);
+  assert.doesNotMatch(cleanText("BBL 212-555-1234").text, /555/);
+});
+
+test("a number right before a phone number is kept, and the whole phone number is left out", () => {
+  const OUT = "[contact details left out]";
+  for (const before of ["pothole on 10 1 2026", "Brooklyn 11215", "since 2026", "apt 2020", "units 100 200"]) assert.equal(stripContact(`${before} 212 555 1234`), `${before} ${OUT}`);
+  for (const phone of ["(212)5551234", "(212) 5551234", "(212) 555-1234"]) assert.equal(stripContact(`call ${phone}`), `call ${OUT}`);
+  assert.equal(stripContact("units 100 200 +1212 555 1234"), `units 100 200 ${OUT}`);
+  for (const before of ["reference 123456", "units 100 200:", "units 100/200", "ref 1234567", "(123456)"]) assert.equal(stripContact(`${before} 1212-555-1234`), `${before} ${OUT}`);
+  assert.equal(stripContact("Brooklyn 11215 100 200"), "Brooklyn 11215 100 200");
+  // The ZIP code is then left out by its own rule, and said to be.
+  assert.deepEqual(cleanText("Brooklyn 11215 212 555 1234"), { text: `Brooklyn ${OUT}`, contact_removed: true, zip_removed: true });
+});
+
+test("a cut list is said in how_to_report, in a draft, and when the City does not take the report", async () => {
+  const { client, draft, how } = await setup();
+  const read = client.article.bind(client);
+  // No recorded article is long enough, so these lines are added to the real ones.
+  const extra = [
+    "What You Need",
+    ...Array.from({ length: 10 }, (_, i) => `• Item ${i}.`),
+    ...Array.from({ length: 5 }, (_, i) => `You can upload photo ${i}.`),
+    ...Array.from({ length: 5 }, (_, i) => `The City does not take kind ${i}.`),
+  ].join("\n");
+  client.article = async (ka) => {
+    const r = await read(ka);
+    return { ...r, value: { ...r.value, sections: [...r.value.sections, { ...r.value.sections[0], name: "More", text: extra, actions: [] }] } };
+  };
+  const h = (await how({ description: "a pothole on my block" })).best_match;
+  assert.equal(h.the_city_says_it_does_not.length, 3);
+  assert.match(h.article_says_more, /^The article says more about what the City does not do than/);
+  const d = (await draft({ description: "a pothole on my block" })).reports[0];
+  assert.match(d.article_says_more, /what you need.*photos.*what the City does not do/);
+  const no = (await draft({ description: "cooking odor from my neighbor's apartment" })).reports[0];
+  assert.equal(no.status, "not_a_311_report");
+  assert.match(no.article_says_more, /what the City does not do/);
+});

@@ -164,7 +164,7 @@ regarding individuals wanted for past felony crimes.") and "Police Precincts and
 It gives no phone number of its own; "Call 911" for a crime happening now is BetaNYC wording.
 
 **Several problems, Spanish, typos.** A description with several kinds of problem ("no hot water
-and the elevator is broken") gets one match per kind (`other_problems`, at most three). Spanish
+and the elevator is broken") gets one match per kind (`other_problems`, at most three in all; `problems_left_out` lists any others). With `category_id` the description is not split: one match, and no word on other problems. Spanish
 words for the top problems (ruido, vecinos, calefacción, agua caliente, bache, basura, cucarachas,
 moho, gotera) are matched by keyword, and the answer adds `language_help`, quoting the about page.
 A word of five letters or more that is one edit from a known word (`TYPO_VOCAB`: "pothoel",
@@ -176,9 +176,11 @@ text. An article whose text says something holds "right now", "currently" or "at
 2026-11-07, KA-01397: "DSNY isn't taking complaints right now") is refreshed daily, others weekly.
 Without `NYC_311_API_KEY`, a saved copy still answers and the warning says the key is not set.
 
-**Privacy.** The description is not stored, logged, echoed, or sent anywhere; only 311 content is
-fetched. The no-match search link carries the recognized words, not the description. ZIP codes in
-article text (mailing addresses) are redacted, and the answer is checked for any left.
+**Privacy.** The description is not stored, logged, or sent anywhere; only 311 content is fetched. The
+answer shows back the words it recognized, without phone numbers or whole email addresses (a piece of an address can show, such as "john-fell"). It
+knows a phone number by its ten digits, in any script, together or in groups with the same mark or
+space between; one written another way, such as spelled out, is not caught. The no-match search link
+carries the recognized words, not the description. ZIP codes in article text (mailing addresses) are redacted, and the answer is checked for any left.
 
 ## Ways to report, as the tool states them
 

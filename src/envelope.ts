@@ -72,6 +72,44 @@ export type DistrictEnvelope<T> = {
   data: T;
 };
 
+/** Digits of any script as 0-9 ("٢١٢", "২১২", "２１２" are 212), so the phone and ZIP rules see every number. */
+export const asciiDigits = (s: string) =>
+  s.replace(/(?!\d)\p{Nd}/gu, (c) => {
+    const plain = c.normalize("NFKC"); // full-width and styled digits
+    if (/^\d$/.test(plain)) return plain;
+    const cp = c.codePointAt(0)!;
+    let zero = cp; // Unicode keeps each script's digits together, 0 first
+    while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero--;
+    return String((cp - zero) % 10);
+  });
+
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+// The usual written shape (212-555-1234). Runs first, on the text as typed, so the wider patterns below,
+// which can start at a number before the phone number, only ever add to what it leaves out.
+const USUAL_PHONE = /(?<!\d)(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?!\d)/g;
+// Marks or spaces of any kind between the parts of a number: apps type long and unbreakable dashes too.
+// Not a comma or semicolon, which make a list, or a plus, which starts a number. A 311 request number (311-12345678) has 11 digits and is kept.
+const MARK = "[^\\p{L}\\p{N},;+]";
+// Ten digits after "BBL" are a tax lot, which says where a problem is.
+const NOT_BBL = "(?<!\\b[Bb][Bb][Ll]\\W{0,3})";
+const PHONE = new RegExp(`${NOT_BBL}(?<!\\d)(?:\\+?1${MARK}{0,4})?\\(?\\d{3}${MARK}{0,4}\\d{3}${MARK}{0,4}\\d{2}${MARK}{0,4}\\d{2}(?!\\d)`, "gu");
+// Ten digits (or 1 and ten) in any groups with the same mark between ("21 25 55 12 34"); a date and time mix theirs.
+const DIGIT_GROUPS = new RegExp(`${NOT_BBL}(?<!\\d)(?:(?:\\+1|1(?!\\d))${MARK}{0,4})?(?=\\d{1,9}(${MARK}{1,4})\\d)\\d(?:\\1?\\d){9}(?!\\d)`, "gu");
+const CONTACT_LEFT_OUT = "[contact details left out]";
+
+/**
+ * A person's text with any email address or phone number left out, and its digits as 0-9.
+ * Only for text about to be shown: the danger check reads the words as typed.
+ */
+export const stripContact = (s: string) =>
+  // As typed first: a wide digit right after a phone number ("555-1234２") would join it.
+  asciiDigits(s.replace(EMAIL, CONTACT_LEFT_OUT).replace(USUAL_PHONE, CONTACT_LEFT_OUT))
+    .replace(EMAIL, CONTACT_LEFT_OUT)
+    .replace(USUAL_PHONE, CONTACT_LEFT_OUT)
+    .replace(PHONE, CONTACT_LEFT_OUT)
+    // ponytail: small groups right after another number ("51 21 25 55 12 34") can leave the last group showing.
+    .replace(DIGIT_GROUPS, CONTACT_LEFT_OUT);
+
 const ZIP_KEY = /zip/i;
 
 // Five-digit numbers that look like ZIP codes, inside text: five digits (optionally +4)

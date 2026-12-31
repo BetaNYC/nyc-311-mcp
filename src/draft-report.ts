@@ -19,10 +19,10 @@
 
 import { cleanWarning } from "./warning-text.js";
 import { z } from "zod";
-import { assertNoZip, redactZip, scrubZipValues } from "./envelope.js";
+import { asciiDigits, assertNoZip, redactZip, scrubZipValues, stripContact } from "./envelope.js";
 import { contentClient, PORTAL, type Article, type ContentClient } from "./content-311.js";
 import { BOROUGHS, boardstatData } from "./district-tools.js";
-import { AGENCY_DEPENDS, AGENCY_NOT_LISTED, howToReport, REACH_311, splitProblems, stem, words } from "./how-to-report.js";
+import { AGENCY_DEPENDS, AGENCY_NOT_LISTED, articleSaysMore, howToReport, leftOutNote, leftOutWords, MAX_PROBLEMS, REACH_311, splitProblems, stem, words } from "./how-to-report.js";
 import { ASSISTANT_INSTRUCTION, assessDanger, BUILT_IN_911, BUILT_IN_911_READ, emergencyLead, GENERIC_911, SAFETY_LINE, SAFETY_LINE_SOURCE } from "./emergency.js";
 import { sodaClient, type SodaClient } from "./soda.js";
 import type { BoardStatData } from "./boardstat-data.js";
@@ -138,14 +138,16 @@ const lines = (a: Article): string[] => a.sections.flatMap((s) => s.text.split("
 const sentencesOf = (a: Article) => lines(a).flatMap((l) => l.match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g) ?? []).map((s) => s.replace(/^•\s*/, "").trim());
 const uniq = (xs: string[]) => [...new Set(xs)];
 
+// Each list below is cut at `max`; oneReport asks again with no limit to say when it was (#58).
+
 /** Lines under each "What You Need" heading, until the next heading. */
-export function whatYouNeed(a: Article): string[] {
+export function whatYouNeed(a: Article, max = 8): string[] {
   const out: string[] = [];
   for (const s of a.sections) {
     const all = s.text.split("\n").map((l) => l.trim()).filter(Boolean);
     for (let i = 0; i < all.length; i++) {
       if (!/^What You Need$/i.test(all[i])) continue;
-      for (let j = i + 1; j < all.length && j <= i + 8; j++) {
+      for (let j = i + 1; j < all.length && j <= i + max; j++) {
         const l = all[j];
         const bullet = l.startsWith("•");
         if (!bullet && !/[.:!?]$/.test(l)) break; // a heading
@@ -160,23 +162,19 @@ const CONTACT = /\b(contact information|anonymous(ly)?|your name|phone number|em
 const ANONYMOUS = /\banonymous(ly)?\b/i;
 const PHOTO = /\b(photo|photos|photograph|picture|pictures|video|videos|image|images)\b/i;
 
-export function contactText(a: Article): string[] {
-  return uniq(sentencesOf(a).filter((s) => CONTACT.test(s))).slice(0, 4);
+export function contactText(a: Article, max = 4): string[] {
+  return uniq(sentencesOf(a).filter((s) => CONTACT.test(s))).slice(0, max);
 }
-export function photoText(a: Article): string[] {
-  return uniq(sentencesOf(a).filter((s) => PHOTO.test(s) && /\b(attach|upload|submit|send|include|add)/i.test(s))).slice(0, 3);
+export function photoText(a: Article, max = 3): string[] {
+  return uniq(sentencesOf(a).filter((s) => PHOTO.test(s) && /\b(attach|upload|submit|send|include|add)/i.test(s))).slice(0, max);
 }
 
 // ─── the person's words ──────────────────────────────────────────────────────
 
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-const PHONE = /(?<!\d)(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?!\d)/g;
-const LEFT_OUT = "[contact details left out]";
-
 /** The person's text, with any email address or phone number left out, and no ZIP code. */
 export function cleanText(s: string): { text: string; contact_removed: boolean; zip_removed: boolean } {
-  let contact_removed = false;
-  let t = s.replace(EMAIL, () => ((contact_removed = true), LEFT_OUT)).replace(PHONE, () => ((contact_removed = true), LEFT_OUT));
+  let t = stripContact(s);
+  const contact_removed = t !== asciiDigits(s);
   const z = redactZip(t).replace(/\b(?:zip|zip code|postal code|zipcode)\s*[:#]?\s*(\[ZIP code removed\])/gi, "$1");
   const zip_removed = z !== t;
   t = z.replace(/\s*,?\s*\[ZIP code removed\]/g, "").replace(/\s+/g, " ").trim().replace(/^[,;]\s*/, "").replace(/[,;]$/, "");
@@ -257,7 +255,6 @@ const WHERE_NOTE =
 type Matched = Awaited<ReturnType<typeof howToReport>>;
 type Best = NonNullable<Matched["best_match"]>;
 
-const MAX_PROBLEMS = 3;
 const CITY_DOES_NOT = /^The City (does not|doesn’t|doesn't) (accept|handle|take)/i;
 /** The article's own "not taking complaints right now" (DSNY's sidewalk snow action out of season). */
 const NOT_NOW = /(not|n’t|n't) (taking|accepting)|does not accept|cannot accept/i;
@@ -275,11 +272,17 @@ export async function draftReport(args: DraftArgs, client: ContentClient = conte
   }
 }
 
+/** Whether how_to_report's answer leads with 911: a danger, or a matched City article that itself says "Call 911". */
+const leadsWith911 = (m: Matched) => Boolean(m.emergency || (m.best_match && /^call 911\b/i.test(m.best_match.summary) && m.first_line === m.best_match.summary));
+
 async function draftReportInner(args: DraftArgs, client: ContentClient, soda: SodaClient, data: BoardStatData) {
   // `details` and `when` go into the paste text too, so they are read for danger as well,
   // each on its own: "not urgent" in one field does not cancel danger named in another.
+  // So is a problem past MAX_PROBLEMS, which is not matched on its own below.
+  const split = splitProblems(args.description);
+  const leftOut = leftOutWords(split, args.description);
   const dangerWhole = assessDanger(args.description);
-  const dangerOther = [args.details, args.when].map((t) => (t ? assessDanger(t) : null)).find((x) => x?.kinds.length) ?? null;
+  const dangerOther = [args.details, args.when, ...split.slice(MAX_PROBLEMS)].map((t) => (t ? assessDanger(t) : null)).find((x) => x?.kinds.length) ?? null;
   const notDrafted = (first_line: string, emergency: unknown, extra: Record<string, unknown> = {}) =>
     finish({
       ...SAFETY,
@@ -295,7 +298,6 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
 
   // One report per problem, split by how_to_report's own splitProblems; each part is
   // matched on its own, and kept when it lands on an article no other part did.
-  const split = splitProblems(args.description);
   const each: { said: string; match: Matched }[] = [];
   let whole: Matched;
   try {
@@ -316,15 +318,18 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
   // says "Call 911"). The answer is how_to_report's own 911 answer; for danger named only
   // in `details` or `when`, the City's built-in line for that danger.
   const flaggedPart = each.find((x) => assessDanger(x.said).kinds.length || x.match.emergency);
-  const cityCall911 = Boolean(whole.best_match && /^call 911\b/i.test(whole.best_match.summary) && whole.first_line === whole.best_match.summary);
-  if (dangerWhole.kinds.length || whole.emergency || flaggedPart || cityCall911 || dangerOther) {
+  const cityCall911 = each.find((x) => leadsWith911(x.match))?.match;
+  if (dangerWhole.kinds.length || leadsWith911(whole) || flaggedPart || cityCall911 || dangerOther) {
     const emergency =
       whole.emergency ??
       flaggedPart?.match.emergency ??
       emergencyLead(dangerWhole.kinds.length ? dangerWhole : flaggedPart ? assessDanger(flaggedPart.said) : dangerOther ?? assessDanger(args.description), BUILT_IN_911);
     if (emergency?.ka_number && !whole.emergency && !flaggedPart?.match.emergency) emergency.source += ` (the City's words, built into this server as read ${BUILT_IN_911_READ})`;
-    return notDrafted(whole.emergency || cityCall911 ? whole.first_line : (flaggedPart?.match.emergency ? flaggedPart.match.first_line : (emergency?.call_911 ?? GENERIC_911)), emergency);
+    return notDrafted(leadsWith911(whole) ? whole.first_line : flaggedPart?.match.emergency ? flaggedPart.match.first_line : (emergency?.call_911 ?? cityCall911?.first_line ?? GENERIC_911), emergency);
   }
+
+  // The parts past MAX_PROBLEMS, named so the person can ask again (#58).
+  const leftOutFields = leftOut.length ? { problems_left_out: leftOut, problems_left_out_note: leftOutNote(split.length, leftOut) } : {};
 
   const sla = await slaTable(soda);
   const noArticle = (m: Matched) => !m.best_match && !cityDoesNot(m);
@@ -350,7 +355,7 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
         reports.push(await oneReport(x.said, x.match, args, client, sla, true));
       }
     }
-    if (!reports.some((r) => r.status === "drafted" || r.status === "not_a_311_report" || r.status === "no_exact_match")) return noMatchAnswer(whole);
+    if (!reports.some((r) => r.status === "drafted" || r.status === "not_a_311_report" || r.status === "no_exact_match")) return noMatchAnswer(whole, leftOutFields);
   } else {
     reports.push(await oneReport(args.description, whole, args, client, sla, false));
   }
@@ -360,7 +365,7 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
 
   const first_line =
     reports.length > 1
-      ? `${unmatched ? `${GENERIC_911} ` : ""}This sounds like ${reports.length} problems; 311 takes one problem per report, so there is a draft for each that matched (${drafts.length} of ${reports.length}). ${FIELDS_NOTE}`
+      ? `${unmatched ? `${GENERIC_911} ` : ""}This sounds like ${split.length} problems; 311 takes one problem per report, so there is a draft for each that matched (${drafts.length} of ${split.length}). ${leftOut.length ? `${leftOutNote(split.length, leftOut)} ` : ""}${FIELDS_NOTE}`
       : one.status === "not_a_311_report"
         ? `The City's own article says it does not take this (${one.report_at?.ka_number}); its words are in where_to_go. No draft is made.`
         : one.status === "no_exact_match"
@@ -373,6 +378,7 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
     emergency: null,
     drafted: drafts.length > 0,
     reports,
+    ...leftOutFields,
     how_to_reach_311: REACH_311,
     not_sent: NOT_SENT,
     fields_note: FIELDS_NOTE,
@@ -399,7 +405,7 @@ function cityDoesNot(m: Matched): boolean {
 }
 
 /** No article matched: how_to_report's no-match answer, which leads with 911. No draft. */
-function noMatchAnswer(whole: Matched) {
+function noMatchAnswer(whole: Matched, leftOut: Record<string, unknown> = {}) {
   // No article: how_to_report's no-match line (it names 911); the response ends with SAFETY_LINE.
   const first = whole.first_line;
   return finish({
@@ -411,6 +417,7 @@ function noMatchAnswer(whole: Matched) {
     not_drafted: "No 311 article matched, so no draft is made: a report needs the right article. Ask the person to say more about the problem, or browse list_311_categories.",
     no_match: whole.no_match,
     alternatives: whole.alternatives,
+    ...leftOut,
     how_to_reach_311: REACH_311,
     not_sent: NOT_SENT,
   });
@@ -449,6 +456,7 @@ async function oneReport(said: string, match: Matched, args: DraftArgs, client: 
       paste_text: null,
       placeholders,
       questions_to_ask: ["Read the article with the person: it is the City's own word on whether 311 takes this, and where to go instead if it says."],
+      ...(best?.article_says_more ? { article_says_more: best.article_says_more } : {}),
     };
   }
   if (best && !best.report_actions.length && !best.ways_to_report.length && best.the_city_says_it_does_not.length) {
@@ -460,6 +468,7 @@ async function oneReport(said: string, match: Matched, args: DraftArgs, client: 
       paste_text: null,
       placeholders,
       questions_to_ask: ["Read the article with the person: it says where this goes instead of 311."],
+      ...(best.article_says_more ? { article_says_more: best.article_says_more } : {}),
     };
   }
 
@@ -562,6 +571,12 @@ async function oneReport(said: string, match: Matched, args: DraftArgs, client: 
     ? { the_city_says: cityPhotos, source: `311 article ${best!.ka_number}` }
     : { note: "Have photos ready if you have them. The article does not say whether the form takes them." };
 
+  const needText = (a: Article, max?: number) => whatYouNeed(a, max).filter((l) => !CONTACT.test(l));
+  const cut = article
+    ? ([["what you need", needText], ["contact details", contactText], ["photos", photoText]] as const).filter(([, f]) => f(article, Infinity).length > f(article).length).map(([about]) => about as string)
+    : [];
+  if (best?.article_says_more) cut.push("what the City does not do");
+
   const draftLines = [
     `Problem: ${problemLine}`,
     `Where: ${whereLine}`,
@@ -615,6 +630,7 @@ async function oneReport(said: string, match: Matched, args: DraftArgs, client: 
     the_city_says_you_need: need,
     contact,
     photos,
+    ...(cut.length ? { article_says_more: articleSaysMore(cut, best!.portal_url) } : {}),
     what_happens_next: {
       from_the_article: best?.what_happens_next ?? null,
       after_you_report: `Keep the service request number 311 gives you. With it, get_service_request (or 311 Online's "Look Up Service Requests" page, ${CHECK_STATUS_URL}) shows its status.`,
@@ -650,7 +666,7 @@ export const DRAFT_TOOLS = [
   {
     name: "draft_311_report",
     description:
-      `Draft a 311 report for the person to submit themselves: a short ready-to-paste text (problem, where, when, what they saw), the 311 Online article link to report it on, questions to ask them for anything missing (marked [add: …], never made up), Problem Detail options from the City's 2024 Service Level Agreements list (labeled old), what the City's article says about contact details and photos, and what happens next. Uses how_to_report's matching. Files nothing, sends nothing, and fills no form: the City does not publish each form's fields, so the form may ask for more. If the description suggests an emergency it does not draft and says to call 911. A description of two problems gets one draft each. Every answer and error starts with "${SAFETY_LINE}" ${ASSISTANT_INSTRUCTION}`,
+      `Draft a 311 report for the person to submit themselves: a short ready-to-paste text (problem, where, when, what they saw), the 311 Online article link to report it on, questions to ask them for anything missing (marked [add: …], never made up), Problem Detail options from the City's 2024 Service Level Agreements list (labeled old), what the City's article says about contact details and photos, and what happens next. Uses how_to_report's matching. Files nothing, sends nothing, and fills no form: the City does not publish each form's fields, so the form may ask for more. If the description suggests an emergency it does not draft and says to call 911. A description of several problems gets one draft each, for the first three; problems_left_out lists the rest. Every answer and error starts with "${SAFETY_LINE}" ${ASSISTANT_INSTRUCTION}`,
     inputSchema: {
       type: "object",
       additionalProperties: false,

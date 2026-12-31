@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The note on requests that could not be placed in a community district now says what its number
   covers. It is one count for all of BoardStat's data, from 2020 on, but it read like a count for
   the dates asked about: Brooklyn CD 6 got the same 1,878 for 7 days and for 30 (#74). The note is
-  on every answer that counts requests for a community district. The main counts were right.
+  in the caveats of the BoardStat tools that count requests for a community district. The main counts were right.
 - A bare "CD 4" no longer gets a guess. It can be City Council District 4, or Community District 4
   in four boroughs, and assistants picked one (#75). The guess is made before any tool is called,
   so the server instructions and both district parameters now tell the assistant to ask first. A
@@ -22,6 +22,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shared name the district and say what else the number can mean. MN04, "Brooklyn CB 4" and
   "Council District 4" work as before. Four questions for testing assistants on this are in
   `eval/questions.json` (`assistant_questions`).
+- `draft_311_report` and `how_to_report` say when they leave something out (#58). They answer the
+  first three problems in a description; a fourth used to vanish. Now `problems_left_out` lists
+  the rest, by the words it recognized, and says to ask again. When it has no words it can safely show
+  (always so when the description has an "@"), it says "one more problem". When the quoted lists of what you
+  need, contact details, photos, or what the City does not do were cut, `article_says_more` says so
+  and links to the article. `how_to_report` with a `category_id` still answers one problem and names
+  no others. Still open: a blocked hydrant named with
+  other problems is added to their drafts, not named on its own (#82).
+- `draft_311_report` also reads problems past the third for danger, each on its own.
+- `draft_311_report` makes no draft when the answer for any of the first three problems leads with the
+  City's own "Call 911" line, not only the first ("pothole, my landlord locked me out"). As before, the
+  line does not lead for something that is over or keeps happening ("locked me out every weekend"). A
+  problem past the third gets no article match of its own, but its danger words can still bring the
+  911 answer.
+- A phone number typed without dashes or spaces (2125551234), with long dashes, or in another script's
+  digits (Arabic, Bengali) is now left out of a draft like any other.
+  `how_to_report` leaves phone numbers and whole email addresses out of the words it says it recognized.
 
 ### Security
 
