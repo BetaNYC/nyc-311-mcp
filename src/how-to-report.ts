@@ -277,7 +277,8 @@ export const CONCEPTS: Concept[] = [
   { when: /\bhydrant/, terms: ["hydrant"], weight: 2, categories: ["Water", "Sidewalks"] },
   // A blocked hydrant is a parking problem of its own, not context for the others named with it: "pothole,
   // broken streetlight, blocked hydrant, garbage" put the hydrant in the other three drafts (#58).
-  { when: /\b(block(ed|ing)?|obstruct(ed|ing)?)\b[^.]{0,20}\bhydrant|\bhydrant\b[^.]{0,20}\b(blocked|obstructed)\b/, terms: ["hydrant"], weight: 2, categories: ["Water", "Sidewalks"], family: "parking" },
+  // No search words of its own: the entry above has them, and a second copy made a close match look strong.
+  { when: /\b(block(ed|ing)?|obstruct(ed|ing)?)\b[^.]{0,20}\bhydrant|\bhydrant\b[^.]{0,20}\b(blocked|obstructed)\b/, unless: /\b(snow\w*|ice|icy)\b/, terms: [], family: "parking" },
   { when: /\bdriveway/, terms: ["driveway", "blocked"], weight: 3, against: ["commercial"], categories: ["Parking"], family: "parking" },
   // Stage 8 stress set: "a car with flat tires has been sitting on my street for a month" found nothing.
   { when: ABANDONED_VEHICLE, unless: /\babandoned (dogs?|cats?|animals?|pets?|puppy|puppies|kittens?)\b/, terms: ["abandoned", "vehicle"], weight: 3, categories: ["Tickets & Tows", "Parking"], family: "parking" },
@@ -568,6 +569,13 @@ type Query = {
   corrected: string[];
 };
 
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+// Separators are optional: "2125551234" too. A 311 request number (311-12345678) has 11 digits and is kept.
+const PHONE = /(?<!\d)(?:\+?1[\s.-]{0,3})?\(?\d{3}\)?[\s./-]{0,3}\d{3}[\s./-]{0,3}\d{4}(?!\d)/g;
+
+/** Text with any email address or phone number left out. A matched phrase can hold one ("blocking my 212-555-1234 hydrant"). */
+export const stripContact = (s: string) => s.replace(EMAIL, "[contact details left out]").replace(PHONE, "[contact details left out]");
+
 /** The description as weighted search words. The description itself is not kept. */
 export function parseQuery(description: string): Query {
   const fixed = correctTypos(normalize(description));
@@ -591,7 +599,7 @@ export function parseQuery(description: string): Query {
   for (const [i, c] of CONCEPTS.entries()) {
     const m = text.match(c.when);
     if (!m || (c.unless && c.unless.test(text)) || (c.onlyIf && !c.onlyIf(text))) continue;
-    matched.push(m[0].trim());
+    if (c.terms.length) matched.push(m[0].trim()); // words searched for; an entry with none only splits problems
     const from = `c${i}`;
     if (c.family) problemSources.add(from);
     for (const t of c.terms) add(t, c.weight ?? 2, c.synonyms ? from : `${from}:${stem(t)}`);
@@ -615,7 +623,7 @@ export function parseQuery(description: string): Query {
   for (const t of terms.keys()) if (against.has(t)) against.delete(t);
   spanish = spanish || SPANISH.test(text);
   const places = PLACES.filter((x) => x.said.test(text)).map((x) => x.id);
-  return { terms, against, sources, problemSources, categories, matched: [...new Set(matched)], families, spanish, danger, corrected: fixed.corrected, places, text };
+  return { terms, against, sources, problemSources, categories, matched: [...new Set(matched.map(stripContact))], families, spanish, danger, corrected: fixed.corrected, places, text };
 }
 
 /**
@@ -1510,7 +1518,7 @@ async function howToReportInner(args: z.infer<z.ZodObject<typeof HOW_SHAPE>>, cl
         ...(env.stale ? { warning: env.warning } : {}),
       };
     } catch (err) {
-      in_your_district = { problem: lead.problem_type, note: `Not counted: ${cleanWarning(err)}` };
+      in_your_district = { problem: lead.problem_type, note: `Not counted: ${cleanWarning(err, 800)}` }; // room for the whole question and an example (#75)
     }
   }
 

@@ -176,8 +176,8 @@ text. An article whose text says something holds "right now", "currently" or "at
 2026-11-07, KA-01397: "DSNY isn't taking complaints right now") is refreshed daily, others weekly.
 Without `NYC_311_API_KEY`, a saved copy still answers and the warning says the key is not set.
 
-**Privacy.** The description is not stored, logged, echoed, or sent anywhere; only 311 content is
-fetched. The no-match search link carries the recognized words, not the description. ZIP codes in
+**Privacy.** The description is not stored, logged, or sent anywhere; only 311 content is fetched. The
+answer shows back the words it recognized, without any phone number or email address in them. The no-match search link carries the recognized words, not the description. ZIP codes in
 article text (mailing addresses) are redacted, and the answer is checked for any left.
 
 ## Ways to report, as the tool states them

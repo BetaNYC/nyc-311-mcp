@@ -20,12 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The note on requests that could not be placed in a community district now says what its number
   covers. It is one count for all of BoardStat's data, from 2020 on, but it read like a count for
   the dates asked about: Brooklyn CD 6 got the same 1,878 for 7 days and for 30 (#74). The note is
-  on every tool that answers for a community district. The main counts were right.
+  on every answer that counts requests for a community district. The main counts were right.
 - A bare "CD 4" no longer gets a guess. It can be City Council District 4, or Community District 4
   in four boroughs, and assistants picked one (#75). The guess is made before any tool is called,
   so the server instructions and both district parameters now tell the assistant to ask first. A
   bare "CD 4" or 4 given as `community_district`, or "CD 4" as `council_district` or to
-  `find_district`, is refused with the question to ask. Answers for a district whose number is
+  `find_district`, is refused with the question to ask (`how_to_report` still says how to report,
+  and gives the question in place of the district's count). Answers for a district whose number is
   shared name the district and say what else the number can mean. MN04, "Brooklyn CB 4" and
   "Council District 4" work as before. Four questions for testing assistants on this are in
   `eval/questions.json` (`assistant_questions`).
@@ -36,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "A blocked hydrant" named with other problems is now its own problem. It used to be added to the
   text of the other reports.
 - `draft_311_report` also reads problems past the third for danger, each on its own.
+- A phone number typed without dashes or spaces (2125551234) is now left out of a draft like any other.
+  `how_to_report` leaves phone numbers and email addresses out of the words it says it recognized.
 
 ### Security
 
