@@ -90,9 +90,11 @@ export const USUAL_PHONE = /(?<!\d)(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\
 // Marks or spaces of any kind between the parts of a number: apps type long and unbreakable dashes too.
 // Not a comma or semicolon, which make a list, or a plus, which starts a number. A 311 request number (311-12345678) has 11 digits and is kept.
 const MARK = "[^\\p{L}\\p{N},;+]";
-const PHONE = new RegExp(`(?<!\\d)(?:\\+?1${MARK}{0,4})?\\(?\\d{3}${MARK}{0,4}\\d{3}${MARK}{0,4}\\d{2}${MARK}{0,4}\\d{2}(?!\\d)`, "gu");
+// Ten digits after "BBL" are a tax lot, which says where a problem is.
+const NOT_BBL = "(?<!\\b[Bb][Bb][Ll]\\W{0,3})";
+const PHONE = new RegExp(`${NOT_BBL}(?<!\\d)(?:\\+?1${MARK}{0,4})?\\(?\\d{3}${MARK}{0,4}\\d{3}${MARK}{0,4}\\d{2}${MARK}{0,4}\\d{2}(?!\\d)`, "gu");
 // Ten digits (or 1 and ten) in any groups with the same mark between ("21 25 55 12 34"); a date and time mix theirs.
-const DIGIT_GROUPS = new RegExp(`(?<!\\d)(?:(?:\\+1|1(?!\\d))${MARK}{0,4})?(?=\\d{1,9}(${MARK}{1,4})\\d)\\d(?:\\1?\\d){9}(?!\\d)`, "gu");
+const DIGIT_GROUPS = new RegExp(`${NOT_BBL}(?<!\\d)(?:(?:\\+1|1(?!\\d))${MARK}{0,4})?(?=\\d{1,9}(${MARK}{1,4})\\d)\\d(?:\\1?\\d){9}(?!\\d)`, "gu");
 export const CONTACT_LEFT_OUT = "[contact details left out]";
 
 const leaveOut = (s: string, out: (found: string) => string) =>

@@ -22,7 +22,7 @@ import { z } from "zod";
 import { asciiDigits, assertNoZip, CONTACT_LEFT_OUT, redactZip, scrubZipValues, stripContact } from "./envelope.js";
 import { contentClient, PORTAL, type Article, type ContentClient } from "./content-311.js";
 import { BOROUGHS, boardstatData } from "./district-tools.js";
-import { AGENCY_DEPENDS, AGENCY_NOT_LISTED, articleSaysMore, howToReport, leftOutNote, MAX_PROBLEMS, type Problem, REACH_311, splitProblems, stem, words } from "./how-to-report.js";
+import { AGENCY_DEPENDS, AGENCY_NOT_LISTED, articleSaysMore, howToReport, leftOutNote, MAX_PROBLEMS, NOT_LOOKED_UP, type Problem, REACH_311, splitProblems, stem, words } from "./how-to-report.js";
 import { ASSISTANT_INSTRUCTION, assessDanger, BUILT_IN_911, BUILT_IN_911_READ, emergencyLead, GENERIC_911, SAFETY_LINE, SAFETY_LINE_SOURCE } from "./emergency.js";
 import { sodaClient, type SodaClient } from "./soda.js";
 import type { BoardStatData } from "./boardstat-data.js";
@@ -295,11 +295,16 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
 
   // One report per problem, split by how_to_report's own splitProblems; each part is
   // matched on its own, and kept when it lands on an article no other part did.
-  const each: (Problem & { match: Matched })[] = [];
+  const each: (Problem & { match: Matched | null; error?: unknown })[] = [];
   let whole: Matched;
   try {
     whole = await howToReport({ description: args.description, borough: args.borough }, client, data);
-    if (split.length > 1) for (const part of split.slice(0, MAX_PROBLEMS)) each.push({ ...part, match: await howToReport({ description: part.asked, borough: args.borough }, client, data) });
+    if (split.length > 1)
+      for (const part of split.slice(0, MAX_PROBLEMS)) {
+        // One that cannot be read does not lose the others, or the 911 answer already in `whole`.
+        const match = await howToReport({ description: part.asked, borough: args.borough }, client, data).catch((error: unknown) => ({ error }));
+        each.push("error" in match ? { ...part, match: null, error: match.error } : { ...part, match });
+      }
   } catch (err) {
     // 311's content could not be read (no key, the API down) and the danger is only in
     // `details` or `when`: the City's built-in 911 line for that danger, not a bare error
@@ -314,15 +319,15 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
   // part, or how_to_report leads with 911 (including a matched City article that itself
   // says "Call 911"). The answer is how_to_report's own 911 answer; for danger named only
   // in `details` or `when`, the City's built-in line for that danger.
-  const flaggedPart = each.find((x) => assessDanger(x.asked).kinds.length || x.match.emergency);
+  const flaggedPart = each.find((x) => assessDanger(x.asked).kinds.length || x.match?.emergency);
   const cityCall911 = Boolean(whole.best_match && /^call 911\b/i.test(whole.best_match.summary) && whole.first_line === whole.best_match.summary);
   if (dangerWhole.kinds.length || whole.emergency || flaggedPart || cityCall911 || dangerOther) {
     const emergency =
       whole.emergency ??
-      flaggedPart?.match.emergency ??
+      flaggedPart?.match?.emergency ??
       emergencyLead(dangerWhole.kinds.length ? dangerWhole : flaggedPart ? assessDanger(flaggedPart.asked) : dangerOther ?? assessDanger(args.description), BUILT_IN_911);
-    if (emergency?.ka_number && !whole.emergency && !flaggedPart?.match.emergency) emergency.source += ` (the City's words, built into this server as read ${BUILT_IN_911_READ})`;
-    return notDrafted(whole.emergency || cityCall911 ? whole.first_line : (flaggedPart?.match.emergency ? flaggedPart.match.first_line : (emergency?.call_911 ?? GENERIC_911)), emergency);
+    if (emergency?.ka_number && !whole.emergency && !flaggedPart?.match?.emergency) emergency.source += ` (the City's words, built into this server as read ${BUILT_IN_911_READ})`;
+    return notDrafted(whole.emergency || cityCall911 ? whole.first_line : (flaggedPart?.match?.emergency ? flaggedPart.match!.first_line : (emergency?.call_911 ?? GENERIC_911)), emergency);
   }
 
   // The parts past MAX_PROBLEMS, named so the person can ask again (#58).
@@ -343,8 +348,10 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
   if (each.length >= 2) {
     const seen = new Map<string, number>();
     for (const [i, x] of each.entries()) {
-      const ka = x.match.best_match?.ka_number;
-      if (noArticle(x.match)) {
+      const ka = x.match?.best_match?.ka_number;
+      if (!x.match) {
+        reports.push({ status: "not_looked_up", this_problem: cleanText(x.said).text, note: `${NOT_LOOKED_UP} ${cleanWarning(x.error).replace(SAFETY_LINE, "").trim()}` });
+      } else if (noArticle(x.match)) {
         reports.push({ status: "not_matched", this_problem: cleanText(x.said).text, note: "Couldn't match this part to a 311 article, so it has no draft. Ask how_to_report about it on its own, or browse list_311_categories." });
       } else if (ka && seen.has(ka)) {
         reports.push({ status: "same_article", this_problem: cleanText(x.said).text, ka_number: ka, note: `Matches the same 311 article as part ${(seen.get(ka) as number) + 1}; describe it in that report.` });
@@ -353,12 +360,15 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
         reports.push(await oneReport(x.said, x.match, args, client, sla, true));
       }
     }
-    if (!reports.some((r) => r.status === "drafted" || r.status === "not_a_311_report" || r.status === "no_exact_match")) return noMatchAnswer(whole, leftOutFields);
+    const drafted = reports.some((r) => r.status === "drafted" || r.status === "not_a_311_report" || r.status === "no_exact_match");
+    const unread = each.find((x) => !x.match);
+    if (!drafted && unread) throw unread.error; // not "no match": nobody could look
+    if (!drafted) return noMatchAnswer(whole, leftOutFields);
   } else {
     reports.push(await oneReport(args.description, whole, args, client, sla, false));
   }
   const drafts = reports.filter((r) => r.status === "drafted");
-  const unmatched = reports.filter((r) => r.status === "not_matched").length;
+  const unmatched = reports.filter((r) => r.status === "not_matched" || r.status === "not_looked_up").length;
   const one = reports[0] as { status: string; report_at?: { title: string; ka_number: string }; placeholders?: string[] };
 
   const first_line =
