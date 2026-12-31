@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in four boroughs, and assistants picked one (#75). The guess is made before any tool is called,
   so the server instructions and both district parameters now tell the assistant to ask first. A
   bare "CD 4" or 4 given as `community_district`, or "CD 4" as `council_district` or to
-  `find_district`, is refused with the question to ask. Answers for a district whose number is
+  `find_district`, is refused with the question to ask (`how_to_report` still says how to report,
+  and gives the question in place of the district's count). Answers for a district whose number is
   shared name the district and say what else the number can mean. MN04, "Brooklyn CB 4" and
   "Council District 4" work as before. Four questions for testing assistants on this are in
   `eval/questions.json` (`assistant_questions`).
