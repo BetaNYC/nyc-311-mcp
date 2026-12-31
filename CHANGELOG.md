@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The note on requests that could not be placed in a community district now says what its number
   covers. It is one count for all of BoardStat's data, from 2020 on, but it read like a count for
   the dates asked about: Brooklyn CD 6 got the same 1,878 for 7 days and for 30 (#74). The note is
-  on every tool that answers for a community district. The main counts were right.
+  on every answer that counts requests for a community district. The main counts were right.
 
 ### Security
 
