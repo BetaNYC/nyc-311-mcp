@@ -19,7 +19,7 @@
 
 import { cleanWarning } from "./warning-text.js";
 import { z } from "zod";
-import { asciiDigits, assertNoZip, redactZip, scrubZipValues, stripContact } from "./envelope.js";
+import { asciiDigits, assertNoZip, CONTACT_LEFT_OUT, redactZip, scrubZipValues, stripContact } from "./envelope.js";
 import { contentClient, PORTAL, type Article, type ContentClient } from "./content-311.js";
 import { BOROUGHS, boardstatData } from "./district-tools.js";
 import { AGENCY_DEPENDS, AGENCY_NOT_LISTED, articleSaysMore, howToReport, leftOutNote, MAX_PROBLEMS, type Problem, REACH_311, splitProblems, stem, words } from "./how-to-report.js";
@@ -179,7 +179,7 @@ export function photoText(a: Article, max = 3): string[] {
 /** The person's text, with any email address or phone number left out, and no ZIP code. */
 export function cleanText(s: string): { text: string; contact_removed: boolean; zip_removed: boolean } {
   let t = stripContact(s);
-  const contact_removed = t !== asciiDigits(s);
+  const contact_removed = t !== asciiDigits(s) || s.includes(CONTACT_LEFT_OUT);
   const z = redactZip(t).replace(/\b(?:zip|zip code|postal code|zipcode)\s*[:#]?\s*(\[ZIP code removed\])/gi, "$1");
   const zip_removed = z !== t;
   t = z.replace(/\s*,?\s*\[ZIP code removed\]/g, "").replace(/\s+/g, " ").trim().replace(/^[,;]\s*/, "").replace(/[,;]$/, "");
@@ -285,7 +285,7 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
   const split = splitProblems(args.description);
   const leftOut = split.slice(MAX_PROBLEMS);
   const dangerWhole = assessDanger(args.description);
-  const dangerOther = [args.details, args.when, ...leftOut.flatMap((p) => [p.asked, p.said])].map((t) => (t ? assessDanger(t) : null)).find((x) => x?.kinds.length) ?? null;
+  const dangerOther = [args.details, args.when, ...leftOut.map((p) => p.asked)].map((t) => (t ? assessDanger(t) : null)).find((x) => x?.kinds.length) ?? null;
   const notDrafted = (first_line: string, emergency: unknown, extra: Record<string, unknown> = {}) =>
     finish({
       ...SAFETY,
@@ -498,7 +498,7 @@ async function oneReport(said: string, match: Matched, args: DraftArgs, client: 
   const options = best?.problem_type && sla ? detailOptions(sla.rows, best.problem_type, best.agency_source === "report option" ? best.agency : null) : [];
   // The article's report option may name a Problem Detail ("Cave-in" on the pothole
   // article). It goes into the draft only when the person's words say so too.
-  const saidAll = [said, args.details ?? ""].join(" ");
+  const saidAll = [said, args.details ?? ""].join(" ").replaceAll(CONTACT_LEFT_OUT, " ");
   const actionDetail = best?.problem_detail && likelyDetail([{ problem_detail: best.problem_detail, additional_details: [], response_time: [] }], saidAll) ? best.problem_detail : null;
   // A Problem Detail guessed from the words is a suggestion to confirm, never put in the draft.
   const suggested = actionDetail ? null : options.length ? likelyDetail(options, saidAll) : null;
