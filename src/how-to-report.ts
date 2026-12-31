@@ -716,6 +716,9 @@ const wordsOf = (p: Problem) => parseQuery(stripContact(p.said).replaceAll(CONTA
 /** How many problems of one description how_to_report and draft_311_report answer in one call. */
 export const MAX_PROBLEMS = 3;
 
+/** Said of a problem whose articles could not be read, when another problem of the description was answered. */
+export const NOT_LOOKED_UP = "311's articles for this problem could not be read just now. Ask again about it on its own.";
+
 /** Said whenever a description names more problems than one answer takes. */
 export function leftOutNote(total: number, leftOut: string[]): string {
   return `You named ${total} problems; this answer covers the first ${total - leftOut.length}. Ask again for the rest: ${leftOut.join("; ")}.`;
@@ -1490,10 +1493,17 @@ async function howToReportInner(args: z.infer<z.ZodObject<typeof HOW_SHAPE>>, cl
   const leftOut = named.slice(MAX_PROBLEMS).map((p) => wordsOf(p).join(", ") || "one more problem");
   const mainQ = parts.length > 1 ? withDanger(parseQuery(parts[0].asked), q) : q;
   const main = await matchOne(mainQ, client, cats.value, used, args.category_id, limit);
-  const others: { for_words: string[]; best_match: Match | null; alternatives: Alternative[] }[] = [];
+  const others: { for_words: string[]; best_match: Match | null; alternatives: Alternative[]; note?: string }[] = [];
   for (const part of parts.slice(1)) {
     const pq = parseQuery(part.asked);
-    const m = await matchOne(pq, client, cats.value, used, undefined, 2);
+    let m: OneMatch;
+    try {
+      m = await matchOne(pq, client, cats.value, used, undefined, 2);
+    } catch (err) {
+      // The first problem's answer stands: it may be the City's "Call 911".
+      others.push({ for_words: wordsOf(part), best_match: null, alternatives: [], note: `${NOT_LOOKED_UP} ${cleanWarning(err)}` });
+      continue;
+    }
     if (m.best && m.best.ka_number === main.best?.ka_number) continue;
     others.push({ for_words: wordsOf(part), best_match: m.best, alternatives: m.alternatives });
   }
