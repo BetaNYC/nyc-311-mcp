@@ -106,7 +106,8 @@ options old and the form's choices may differ.
   "Blocked - Construction".
 
 Recorded for tests: `test/fixtures/soda/cs9t-e3x8/view.json` (metadata) and `rows.json` (the 255
-rows for the 20 problem types the recorded articles name). No ZIP codes in either.
+rows for the 20 problem types the recorded articles name), and `consumer-complaint.json` (the 890
+Consumer Complaint rows, read 2026-12-30). No ZIP codes in any.
 
 ## Review: 42 cases (20 common problem types, 10 harder cases, 11 emergencies, 1 keyword miss)
 
