@@ -1577,7 +1577,9 @@ async function howToReportInner(args: z.infer<z.ZodObject<typeof HOW_SHAPE>>, cl
         ...(env.stale ? { warning: env.warning } : {}),
       };
     } catch (err) {
-      in_your_district = { problem: lead.problem_type, note: `Not counted: ${cleanWarning(err, 800)}` }; // room for the whole question and an example (#75)
+      // Room for the whole question and an example (#75), but not for more of a long text typed as a district.
+      const typed = String(args.community_district ?? args.council_district);
+      in_your_district = { problem: lead.problem_type, note: `Not counted: ${cleanWarning(err, typed.length > 40 ? undefined : 800)}` };
     }
   }
 
