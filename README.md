@@ -210,7 +210,7 @@ Tell it what's wrong in your own words. It finds the City's own 311 article for 
   - Try asking:
     - “Help me write a 311 report about a pothole at 7th Avenue and 9th Street in Brooklyn. It's been there since last week.”
     - “Draft a 311 report about a broken streetlight on my corner.”
-  - Inputs: `description` (required), `location`, `borough`, `when`, `ongoing`, `details`, `include_contact`
+  - Inputs: `description` (required), `location`, `borough`, `when`, `ongoing`, `details`, `problem_detail`, `include_contact`
 
 - **`list_311_categories`** (New in 1.2.0; needs the free 311 API key). Browse 311's own topics, the same ones on 311 Online, when a match looks wrong or you just want to see what 311 covers. Pick a topic to list its articles, 20 at a time.
   - Try asking:

@@ -120,6 +120,11 @@ export function optionText(o: DetailOption): string {
   return `${o.problem_detail}${o.additional_details.length ? `: ${o.additional_details.join("; ")}` : ""} (${o.response_time.join(" or ")})`;
 }
 
+/** Past this many options, Additional Details come only for the likely option and one asked for (#57). */
+export const FULL_OPTIONS_MAX = 20;
+const optionShort = (o: DetailOption) =>
+  `${optionText({ ...o, additional_details: [] })}${o.additional_details.length ? ` [${o.additional_details.length} Additional Detail${o.additional_details.length === 1 ? "" : "s"}]` : ""}`;
+
 // Words that say where, not what ("my block" is not "Blocked - Construction").
 const PLACE_WORDS = new Set(["block", "corner", "near", "front", "side", "area", "place", "thing", "across", "next", "outside", "inside"]);
 
@@ -239,6 +244,7 @@ export const DRAFT_SHAPE = {
   when: z.string().min(1).max(100).optional(),
   ongoing: z.enum(ONGOING).optional(),
   details: z.string().min(1).max(1000).optional(),
+  problem_detail: z.string().min(1).max(200).optional(),
   include_contact: z
     .object({ name: z.string().min(1).max(100).optional(), phone: z.string().min(7).max(30).optional(), email: z.string().email().max(200).optional() })
     .strict()
@@ -577,6 +583,13 @@ async function oneReport(said: string, match: Matched, args: DraftArgs, client: 
     : [];
   if (best?.article_says_more) cut.push("what the City does not do");
 
+  // Every option is always named. When there are many, only the likely one and the one asked for
+  // carry their Additional Details: Consumer Complaint's 87 made a 35,000-character answer (#57).
+  const short = options.length > FULL_OPTIONS_MAX;
+  const wanted = args.problem_detail?.trim().toLowerCase();
+  const asked = wanted ? options.find((o) => o.problem_detail.toLowerCase() === wanted) : undefined;
+  const inFull = (o: DetailOption) => !short || o === asked || o.problem_detail === chosen;
+
   const draftLines = [
     `Problem: ${problemLine}`,
     `Where: ${whereLine}`,
@@ -618,9 +631,11 @@ async function oneReport(said: string, match: Matched, args: DraftArgs, client: 
       problem_detail_options: options.length
         ? {
             as_of: sla!.rows_updated,
-            label: `From the City's 311 Service Level Agreements dataset, last updated ${sla!.rows_updated}. Old: the form's choices may differ. In brackets, the time the agency committed to respond in, as of then, not a promise of when it will be handled.`,
+            label: `From the City's 311 Service Level Agreements dataset, last updated ${sla!.rows_updated}. Old: the form's choices may differ. In round brackets, the time the agency committed to respond in, as of then, not a promise of when it will be handled.`,
             count: options.length,
-            options: options.map(optionText),
+            options: options.map((o) => (inFull(o) ? optionText(o) : optionShort(o))),
+            ...(short ? { shortened: "Every option is listed. To keep this answer short, most show only how many Additional Details they have. To see them for one option, call again with problem_detail set to its name." } : {}),
+            ...(short && wanted && !asked ? { problem_detail_not_found: `'${cleanText(args.problem_detail!).text}' is not one of these options. If you meant one of them, give its name as listed, without the response time or the count after it.` } : {}),
           }
         : null,
     },
@@ -677,6 +692,7 @@ export const DRAFT_TOOLS = [
         when: { type: "string", minLength: 1, maxLength: 100, description: "When they saw it, in their words ('Nov 6 around 8 pm')." },
         ongoing: { type: "string", enum: [...ONGOING], description: "Whether it is still happening, has stopped, or keeps happening." },
         details: { type: "string", minLength: 1, maxLength: 1000, description: "Anything else they said about it." },
+        problem_detail: { type: "string", minLength: 1, maxLength: 200, description: "Only to see one Problem Detail option's Additional Details, when the list was shortened: its name as listed. Not put in the draft." },
         include_contact: {
           type: "object",
           additionalProperties: false,

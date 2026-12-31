@@ -96,6 +96,9 @@ options old and the form's choices may differ.
   Until 1.4.0 the list stopped at 15 options and 12 Additional Details. For a street pothole
   (KA-01093) that hid "Rough, Pitted or Cracked Roads", the option that fits it best. The
   longest list, Consumer Complaint, has 87 options.
+- With more than 20 options (Consumer Complaint, 87; Food Establishment, 32), every option is still
+  named, with its response time, but the Additional Details come only for the likely option and for
+  the one named in `problem_detail`. In full, a consumer complaint was about 35,000 characters.
 - A Problem Detail goes **into the draft** only when the article's report option names it and the
   person's words say so too. KA-01093's only report option is "Cave-in"; a person who said
   "pothole" does not get "Cave-in" in their draft. A detail guessed from the words alone is a
@@ -103,7 +106,8 @@ options old and the form's choices may differ.
   "Blocked - Construction".
 
 Recorded for tests: `test/fixtures/soda/cs9t-e3x8/view.json` (metadata) and `rows.json` (the 255
-rows for the 20 problem types the recorded articles name). No ZIP codes in either.
+rows for the 20 problem types the recorded articles name), and `consumer-complaint.json` (the 890
+Consumer Complaint rows, read 2026-12-30). No ZIP codes in any.
 
 ## Review: 42 cases (20 common problem types, 10 harder cases, 11 emergencies, 1 keyword miss)
 
