@@ -1760,7 +1760,7 @@ export const DISTRICT_TOOLS = [
         borough: { type: "string", enum: BOROUGHS, description: "Needed when the same address exists in several boroughs." },
         community_district: {
           type: ["integer", "string"],
-          description: "Optional: the district (BoardStat id) to use when the address straddles a line. Default: the one with the most requests there.",
+          description: "Optional: the district (BoardStat id) to use when the address straddles a line. Default: the one with the most requests there. If the person said only 'CD 6', ask first: which borough?",
         },
         ...DISTRICT_PERIOD_JSON,
         problems: FILTER_JSON.problems,
