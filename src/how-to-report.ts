@@ -16,7 +16,7 @@
 
 import { cleanWarning } from "./warning-text.js";
 import { z } from "zod";
-import { assertNoZip, redactZip, CONTACT_LEFT_OUT, EMAIL, scrubZipValues, stripContact, USUAL_PHONE } from "./envelope.js";
+import { assertNoZip, redactZip, CONTACT_LEFT_OUT, contactMask, EMAIL, scrubZipValues, stripContact, USUAL_PHONE } from "./envelope.js";
 import { articleUrl, contentClient, NotFoundError, CATEGORY_ID, PORTAL, type Article, type ArticleSection, type ArticleSummary, type Category, type ContentAction, type ContentClient, type Fetched } from "./content-311.js";
 import { BOROUGHS, boardstatData, DISTRICT_JSON, DISTRICT_SHAPE, problemTrend } from "./district-tools.js";
 import type { BoardStatData } from "./boardstat-data.js";
@@ -644,8 +644,6 @@ export type Problem = { said: string; asked: string };
 const BETWEEN = /\s*(?:,|;|\band also\b|\balso\b|\bplus\b|\band\b|\by también\b|\by\b)\s*/g;
 /** An email address, with anything stuck to its end ("a@b.com-c@d.com"), which would show once the address is left out. */
 const WHOLE_EMAIL = new RegExp(`${EMAIL.source}(?:@[a-z0-9.-]+)*`, "gi");
-/** A phone number typed across a cut ("212, 555-1234"): the usual shape, with a cut allowed between its parts. */
-const CUT_PHONE = new RegExp(USUAL_PHONE.source.replaceAll("[\\s.-]\\d", `(?:[\\s.-]|${BETWEEN.source})\\d`), "g");
 
 /**
  * A description with more than one problem, split into one per kind of problem ("no hot
@@ -655,62 +653,60 @@ const CUT_PHONE = new RegExp(USUAL_PHONE.source.replaceAll("[\\s.-]\\d", `(?:[\\
  * the first MAX_PROBLEMS says which it left out (leftOutNote, #58).
  *
  * `asked` is matched to an article and read for danger. `said` is only shown: `asked` with contact details left
- * out, also those a cut went through ("jane+plus@example.com", "212, 555-1234"), and a blocked hydrant taken out
- * of the other problems. Changing the split or the joins themselves has hidden a 911 answer more than once.
+ * out, and a blocked hydrant taken out of the other problems. Changing the split or the joins themselves has hidden
+ * a 911 answer more than once.
+ *
+ * A contact detail can be whole in the text as typed ("jane+plus@example.com"), or only once parts are joined
+ * ("call 212, and 555-1234"), and then only in some problems. So each character is marked where any of those texts
+ * shows it is one, and a marked character is shown in no problem.
  */
 export function splitProblems(description: string): Problem[] {
   const text = normalize(description);
-  const parts: { from: number; asked: string; families: string[]; hydrant: boolean }[] = [];
+  const typed = contactMask(text, WHOLE_EMAIL, USUAL_PHONE);
+  type Part = { asked: string; families: string[]; hydrant: boolean; hidden: boolean[] };
+  const parts: Part[] = [];
   let from = 0;
   for (const cut of [...text.matchAll(BETWEEN), { index: text.length, 0: "" }]) {
     const asked = text.slice(from, cut.index);
     if (asked.length > 1) {
       const { families } = parseQuery(asked);
-      parts.push({ from, asked, families, hydrant: !families.length && BLOCKED_HYDRANT.test(asked) && !SNOW.test(asked) });
+      const at = [...text.slice(0, from)].length;
+      parts.push({ asked, families, hydrant: !families.length && BLOCKED_HYDRANT.test(asked) && !SNOW.test(asked), hidden: typed.slice(at, at + [...asked].length) });
     }
     from = cut.index + cut[0].length;
   }
   const context = parts.filter((p) => !p.families.length);
-  const join = (own: typeof parts) => [...own, ...context].map((p) => p.asked).join(" ");
-
-  type Span = [from: number, to: number];
-  const spans = (s: string, re: RegExp): Span[] => [...s.matchAll(re)].map((m) => [m.index, m.index + m[0].length]);
-  const blank = (s: string, re: RegExp) => s.replace(re, (m) => "_".repeat(m.length));
-  // A phone number typed in one piece is never part of a cut one.
-  const contacts = [...spans(text, WHOLE_EMAIL), ...spans(text, USUAL_PHONE), ...spans(blank(text, USUAL_PHONE), CUT_PHONE)];
-  const show = (own: typeof parts, withHydrant: boolean): string => {
-    const asked = join(own);
-    // First what is left out of `asked` itself, so nothing below can make more of it show.
-    const hide = [...spans(asked, EMAIL), ...spans(blank(asked, EMAIL), USUAL_PHONE)];
-    const drop: Span[] = [];
+  const kinds = [...new Set(parts.flatMap((p) => p.families))].map((kind) => ({ kind, own: parts.filter((p) => p.families[0] === kind) })).filter((k) => k.own.length);
+  const join = (some: Part[]) => some.map((p) => p.asked).join(" ");
+  for (const some of [parts, context, ...kinds.map((k) => [...k.own, ...context])]) {
+    const mask = contactMask(join(some), USUAL_PHONE);
     let at = 0;
-    for (const p of [...own, ...context]) {
-      const end = p.from + p.asked.length;
-      for (const [a, b] of contacts) if (a < end && b > p.from) hide.push([at + Math.max(a, p.from) - p.from, at + Math.min(b, end) - p.from]);
-      if (p.hydrant && !withHydrant) drop.push([at, at + p.asked.length]);
-      at += p.asked.length + 1;
+    for (const p of some) {
+      p.hidden = p.hidden.map((h, i) => h || mask[at + i]);
+      at += p.hidden.length + 1;
     }
-    const chars = asked.split("");
-    for (const [a, b] of drop) chars.fill("\u0001", a, b);
-    // One wholly inside the hydrant's words goes with them.
-    for (const [a, b] of hide) if (!drop.some(([c, d]) => a >= c && b <= d)) chars.fill("\u0002", a, b);
-    return chars
-      .join("")
-      .replace(/\u0002+(?:\s+\u0002+)*/g, CONTACT_LEFT_OUT)
-      .replace(/(?:\s*\u0001+)+\s*/g, ", ") // so the numbers on its two sides do not meet
-      .replace(/^, |, $/g, "");
+  }
+  const show = (some: Part[], withHydrant: boolean): string => {
+    let shown = "";
+    let gap = "";
+    for (const p of some) {
+      if (p.hydrant && !withHydrant) {
+        gap &&= ", "; // so the numbers on its two sides do not meet
+        continue;
+      }
+      shown += gap + [...p.asked].map((c, i) => (!p.hidden[i] ? c : p.hidden[i - 1] ? "" : CONTACT_LEFT_OUT)).join("");
+      gap = " ";
+    }
+    return shown.replace(/(\[contact details left out\])(?: \1)+/g, "$1");
   };
 
   const out: (Problem & { kind: string })[] = [];
-  for (const kind of new Set(parts.flatMap((p) => p.families))) {
-    const own = parts.filter((p) => p.families[0] === kind);
-    if (own.length) out.push({ kind, said: show(own, kind === "parking"), asked: join(own) });
-  }
+  for (const { kind, own } of kinds) out.push({ kind, said: show([...own, ...context], kind === "parking"), asked: join([...own, ...context]) });
   if (out.length < 2) return [{ said: description, asked: description }];
 
   // A blocked hydrant is a parking problem: it stays with another one, or is its own. Last, as the first
   // problem is the main answer, and may be one the City says to call 911 for.
-  if (parts.some((p) => p.hydrant) && !out.some((p) => p.kind === "parking")) out.push({ kind: "parking", said: show([], true), asked: join([]) });
+  if (parts.some((p) => p.hydrant) && !out.some((p) => p.kind === "parking")) out.push({ kind: "parking", said: show(context, true), asked: join(context) });
   return out.map(({ said, asked }) => ({ said, asked }));
 }
 
