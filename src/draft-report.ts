@@ -282,11 +282,12 @@ export async function draftReport(args: DraftArgs, client: ContentClient = conte
 async function draftReportInner(args: DraftArgs, client: ContentClient, soda: SodaClient, data: BoardStatData) {
   // `details` and `when` go into the paste text too, so they are read for danger as well,
   // each on its own: "not urgent" in one field does not cancel danger named in another.
-  // So is a problem past MAX_PROBLEMS, which is not matched on its own below.
+  // So is a problem past MAX_PROBLEMS, which is not matched on its own below, and each part with a
+  // blocked hydrant left in it.
   const split = splitProblems(args.description);
   const leftOut = split.slice(MAX_PROBLEMS);
   const dangerWhole = assessDanger(args.description);
-  const dangerOther = [args.details, args.when, ...leftOut].map((t) => (t ? assessDanger(t) : null)).find((x) => x?.kinds.length) ?? null;
+  const dangerOther = [args.details, args.when, ...leftOut, ...splitProblems(args.description, false)].map((t) => (t ? assessDanger(t) : null)).find((x) => x?.kinds.length) ?? null;
   const notDrafted = (first_line: string, emergency: unknown, extra: Record<string, unknown> = {}) =>
     finish({
       ...SAFETY,
