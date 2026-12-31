@@ -102,7 +102,7 @@ test("the note is in the answers, and the ask-first rule is in the instructions 
   assert.match(SERVER_INSTRUCTIONS, /ASK FIRST when the person gives only a number: 'CD 4'/);
   for (const t of TOOLS) for (const k of ["community_district", "council_district"]) {
     const p = t.inputSchema.properties?.[k];
-    if (p && t.name !== "address_history") assert.match(p.description, /ask first/, `${t.name}.${k}`);
+    if (p) assert.match(p.description, /ask first/, `${t.name}.${k}`);
   }
 });
 
