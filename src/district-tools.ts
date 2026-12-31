@@ -107,7 +107,7 @@ function askWhichDistrict(said: string, n: number): string | null {
   return (
     `'${said}' does not say which district. Ask the person which they mean, and do not pick one for them: ` +
     `City Council District ${n}, or Community District ${n} in ${orList(boroughs)}? ` +
-    `Then give council_district ${n}, or community_district with the borough (for example ${boroughs[0]} ${n}).`
+    `Then give community_district with the borough (for example ${boroughs[0]} ${n}), or, on a tool that takes it, council_district ${n}.`
   );
 }
 

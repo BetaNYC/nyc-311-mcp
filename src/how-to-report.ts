@@ -1510,7 +1510,7 @@ async function howToReportInner(args: z.infer<z.ZodObject<typeof HOW_SHAPE>>, cl
         ...(env.stale ? { warning: env.warning } : {}),
       };
     } catch (err) {
-      in_your_district = { problem: lead.problem_type, note: `Not counted: ${cleanWarning(err)}` };
+      in_your_district = { problem: lead.problem_type, note: `Not counted: ${cleanWarning(err, 800)}` }; // room for the whole question and an example (#75)
     }
   }
 

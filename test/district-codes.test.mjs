@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { districtMeaning, resolveDistrict, parseCommunityDistrict, runDistrictTool } from "../dist/district-tools.js";
 import { parseToolArgs, TOOLS } from "../dist/tools.js";
 import { SERVER_INSTRUCTIONS } from "../dist/instructions.js";
+import { howToReport } from "../dist/how-to-report.js";
+import { fixtureContent } from "./content-fixture.mjs";
 import { MANIFEST, fixtureData } from "./district-fixture.mjs";
 
 const SAME = [
@@ -102,4 +104,15 @@ test("the note is in the answers, and the ask-first rule is in the instructions 
     const p = t.inputSchema.properties?.[k];
     if (p && t.name !== "address_history") assert.match(p.description, /ask first/, `${t.name}.${k}`);
   }
+});
+
+test("how_to_report names the district it counted; for a bare one it still answers, with the whole question", async () => {
+  const { client } = await fixtureContent();
+  const { data } = await fixtureData();
+  const ask = (community_district) => howToReport({ description: "a pothole on my street", community_district }, client, data);
+  assert.match((await ask("MN01")).in_your_district.which_district, /^This answer is for Manhattan Community District 1 \(MN01\)/);
+  const bare = await ask("Community District 1");
+  assert.ok(bare.best_match);
+  assert.match(bare.in_your_district.note, /City Council District 1, or Community District 1 in .*\(for example Manhattan 1\), or, on a tool that takes it, council_district 1\./);
+  assert.doesNotMatch(bare.in_your_district.note, /…/);
 });
