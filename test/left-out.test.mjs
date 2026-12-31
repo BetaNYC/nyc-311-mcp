@@ -3,11 +3,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanText, contactText, draftReport, photoText, whatYouNeed } from "../dist/draft-report.js";
-import { howToReport, splitProblems } from "../dist/how-to-report.js";
+import { howToReport, splitProblems as split } from "../dist/how-to-report.js";
 import { fixtureContent } from "./content-fixture.mjs";
 import { fixtureSla } from "./sla-fixture.mjs";
 import { fixtureData } from "./district-fixture.mjs";
 import { stripContact } from "../dist/envelope.js";
+
+const splitProblems = (d) => split(d).map((p) => p.said);
 
 // The issue's example. "A blocked hydrant" had no kind of its own, so it was added to the text of
 // the other three reports instead.
@@ -137,7 +139,7 @@ test("a comma inside a danger does not hide it from the 911 check", async () => 
 
 test("a blocked hydrant named first does not hide a problem the City says to call 911 for", async () => {
   const { draft, how } = await setup();
-  for (const description of ["blocked hydrant, my landlord locked me out", "blocked hydrant, someone stole my bike right now", "blocked hydrant, my landlord locked me out, pothole"]) {
+  for (const description of ["blocked hydrant, my landlord locked me out", "blocked hydrant, someone stole my bike right now", "blocked hydrant, my landlord locked me out, pothole", "blocked hydrant, stolen, car", "blocked hydrant, stolen, car, pothole"]) {
     const d = await draft({ description });
     assert.equal(d.drafted, false, description);
     assert.match(d.first_line, /^Call 911/, description);
@@ -147,8 +149,8 @@ test("a blocked hydrant named first does not hide a problem the City says to cal
 
 test("splitting problems never cuts contact details so they show", () => {
   for (const contact of ["jane+plus@example.com", "salt-and-jane@example.com", "jane@bed-and-example.com", "212-555-1234\uff12", "51, 21 25 55 12 34", "units 100 200, 1212 555 1234"]) {
-    const parts = splitProblems(`pothole, blocked hydrant, email ${contact}`);
-    assert.equal(parts.length, 2);
+    const parts = splitProblems(`pothole, garbage, blocked hydrant, email ${contact}`);
+    assert.equal(parts.length, 3);
     for (const p of parts) assert.doesNotMatch(cleanText(p).text, /jane|example|555|34/, contact);
   }
 });
@@ -158,6 +160,7 @@ test("a number right before a phone number is kept, and the whole phone number i
   for (const before of ["pothole on 10 1 2026", "Brooklyn 11215", "since 2026", "apt 2020", "units 100 200"]) assert.equal(stripContact(`${before} 212 555 1234`), `${before} ${OUT}`);
   for (const phone of ["(212)5551234", "(212) 5551234", "(212) 555-1234"]) assert.equal(stripContact(`call ${phone}`), `call ${OUT}`);
   assert.equal(stripContact("units 100 200 +1212 555 1234"), `units 100 200 ${OUT}`);
+  for (const before of ["reference 123456", "units 100 200:", "units 100/200", "ref 1234567", "(123456)"]) assert.equal(stripContact(`${before} 1212-555-1234`), `${before} ${OUT}`);
   assert.equal(stripContact("Brooklyn 11215 100 200"), "Brooklyn 11215 100 200");
   // The ZIP code is then left out by its own rule, and said to be.
   assert.deepEqual(cleanText("Brooklyn 11215 212 555 1234"), { text: `Brooklyn ${OUT}`, contact_removed: true, zip_removed: true });

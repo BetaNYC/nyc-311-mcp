@@ -22,7 +22,7 @@ import { z } from "zod";
 import { asciiDigits, assertNoZip, redactZip, scrubZipValues, stripContact } from "./envelope.js";
 import { contentClient, PORTAL, type Article, type ContentClient } from "./content-311.js";
 import { BOROUGHS, boardstatData } from "./district-tools.js";
-import { AGENCY_DEPENDS, AGENCY_NOT_LISTED, articleSaysMore, howToReport, leftOutNote, MAX_PROBLEMS, REACH_311, splitProblems, stem, words } from "./how-to-report.js";
+import { AGENCY_DEPENDS, AGENCY_NOT_LISTED, articleSaysMore, howToReport, leftOutNote, MAX_PROBLEMS, type Problem, REACH_311, splitProblems, stem, words } from "./how-to-report.js";
 import { ASSISTANT_INSTRUCTION, assessDanger, BUILT_IN_911, BUILT_IN_911_READ, emergencyLead, GENERIC_911, SAFETY_LINE, SAFETY_LINE_SOURCE } from "./emergency.js";
 import { sodaClient, type SodaClient } from "./soda.js";
 import type { BoardStatData } from "./boardstat-data.js";
@@ -281,11 +281,11 @@ export async function draftReport(args: DraftArgs, client: ContentClient = conte
 async function draftReportInner(args: DraftArgs, client: ContentClient, soda: SodaClient, data: BoardStatData) {
   // `details` and `when` go into the paste text too, so they are read for danger as well,
   // each on its own: "not urgent" in one field does not cancel danger named in another.
-  // So is a problem past MAX_PROBLEMS, which is not matched on its own below, and each part of the plain split.
+  // So is a problem past MAX_PROBLEMS, which is not matched on its own below.
   const split = splitProblems(args.description);
   const leftOut = split.slice(MAX_PROBLEMS);
   const dangerWhole = assessDanger(args.description);
-  const dangerOther = [args.details, args.when, ...leftOut, ...splitProblems(args.description, true)].map((t) => (t ? assessDanger(t) : null)).find((x) => x?.kinds.length) ?? null;
+  const dangerOther = [args.details, args.when, ...leftOut.flatMap((p) => [p.asked, p.said])].map((t) => (t ? assessDanger(t) : null)).find((x) => x?.kinds.length) ?? null;
   const notDrafted = (first_line: string, emergency: unknown, extra: Record<string, unknown> = {}) =>
     finish({
       ...SAFETY,
@@ -301,11 +301,11 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
 
   // One report per problem, split by how_to_report's own splitProblems; each part is
   // matched on its own, and kept when it lands on an article no other part did.
-  const each: { said: string; match: Matched }[] = [];
+  const each: (Problem & { match: Matched })[] = [];
   let whole: Matched;
   try {
     whole = await howToReport({ description: args.description, borough: args.borough }, client, data);
-    if (split.length > 1) for (const part of split.slice(0, MAX_PROBLEMS)) each.push({ said: part, match: await howToReport({ description: part, borough: args.borough }, client, data) });
+    if (split.length > 1) for (const part of split.slice(0, MAX_PROBLEMS)) each.push({ ...part, match: await howToReport({ description: part.asked, borough: args.borough }, client, data) });
   } catch (err) {
     // 311's content could not be read (no key, the API down) and the danger is only in
     // `details` or `when`: the City's built-in 911 line for that danger, not a bare error
@@ -320,19 +320,19 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
   // part, or how_to_report leads with 911 (including a matched City article that itself
   // says "Call 911"). The answer is how_to_report's own 911 answer; for danger named only
   // in `details` or `when`, the City's built-in line for that danger.
-  const flaggedPart = each.find((x) => assessDanger(x.said).kinds.length || x.match.emergency);
+  const flaggedPart = each.find((x) => assessDanger(x.asked).kinds.length || x.match.emergency);
   const cityCall911 = Boolean(whole.best_match && /^call 911\b/i.test(whole.best_match.summary) && whole.first_line === whole.best_match.summary);
   if (dangerWhole.kinds.length || whole.emergency || flaggedPart || cityCall911 || dangerOther) {
     const emergency =
       whole.emergency ??
       flaggedPart?.match.emergency ??
-      emergencyLead(dangerWhole.kinds.length ? dangerWhole : flaggedPart ? assessDanger(flaggedPart.said) : dangerOther ?? assessDanger(args.description), BUILT_IN_911);
+      emergencyLead(dangerWhole.kinds.length ? dangerWhole : flaggedPart ? assessDanger(flaggedPart.asked) : dangerOther ?? assessDanger(args.description), BUILT_IN_911);
     if (emergency?.ka_number && !whole.emergency && !flaggedPart?.match.emergency) emergency.source += ` (the City's words, built into this server as read ${BUILT_IN_911_READ})`;
     return notDrafted(whole.emergency || cityCall911 ? whole.first_line : (flaggedPart?.match.emergency ? flaggedPart.match.first_line : (emergency?.call_911 ?? GENERIC_911)), emergency);
   }
 
   // The parts past MAX_PROBLEMS, named so the person can ask again (#58).
-  const leftOutSaid = leftOut.map((p) => cleanText(p).text);
+  const leftOutSaid = leftOut.map((p) => cleanText(p.said).text);
   const leftOutFields = leftOut.length ? { problems_left_out: leftOutSaid, problems_left_out_note: leftOutNote(split.length, leftOutSaid) } : {};
 
   const sla = await slaTable(soda);
