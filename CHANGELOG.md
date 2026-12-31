@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.8.0] - Unreleased
 
+### Changed
+
+- `draft_311_report` is much shorter for a problem type with more than 20 Problem Detail options:
+  a consumer complaint, with 87, made an answer of about 35,000 characters (#57). Every option is
+  still named, with its response time and how many Additional Details it has. The likely option
+  shows them in full, and the new optional `problem_detail` shows them for any other. Shorter
+  lists are unchanged.
+
 ### Fixed
 
 - The note on requests that could not be placed in a community district now says what its number
