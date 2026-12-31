@@ -411,9 +411,20 @@ export type DangerAssessment = {
   urgent: boolean;
 };
 
-/** Normalize as the matcher does: lower case, curly apostrophes straight, single spaces. */
+/** Digits of any script as 0-9 ("٢١٢", "২১২", "２１２" are 212), so the phone and ZIP rules see every number. */
+export const asciiDigits = (s: string) =>
+  s.replace(/(?!\d)\p{Nd}/gu, (c) => {
+    const plain = c.normalize("NFKC"); // full-width and styled digits
+    if (/^\d$/.test(plain)) return plain;
+    const cp = c.codePointAt(0)!;
+    let zero = cp; // Unicode keeps each script's digits together, 0 first
+    while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero--;
+    return String((cp - zero) % 10);
+  });
+
+/** Normalize as the matcher does: plain digits, lower case, curly apostrophes straight, single spaces. */
 export function normalize(text: string): string {
-  return text.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
+  return asciiDigits(text).toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
 }
 
 /**
