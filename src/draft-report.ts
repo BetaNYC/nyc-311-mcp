@@ -19,11 +19,11 @@
 
 import { cleanWarning } from "./warning-text.js";
 import { z } from "zod";
-import { assertNoZip, redactZip, scrubZipValues } from "./envelope.js";
+import { asciiDigits, assertNoZip, redactZip, scrubZipValues, stripContact } from "./envelope.js";
 import { contentClient, PORTAL, type Article, type ContentClient } from "./content-311.js";
 import { BOROUGHS, boardstatData } from "./district-tools.js";
-import { AGENCY_DEPENDS, AGENCY_NOT_LISTED, articleSaysMore, howToReport, leftOutNote, MAX_PROBLEMS, REACH_311, splitProblems, stem, stripContact, words } from "./how-to-report.js";
-import { asciiDigits, ASSISTANT_INSTRUCTION, assessDanger, BUILT_IN_911, BUILT_IN_911_READ, emergencyLead, GENERIC_911, SAFETY_LINE, SAFETY_LINE_SOURCE } from "./emergency.js";
+import { AGENCY_DEPENDS, AGENCY_NOT_LISTED, articleSaysMore, howToReport, leftOutNote, MAX_PROBLEMS, REACH_311, splitProblems, stem, words } from "./how-to-report.js";
+import { ASSISTANT_INSTRUCTION, assessDanger, BUILT_IN_911, BUILT_IN_911_READ, emergencyLead, GENERIC_911, SAFETY_LINE, SAFETY_LINE_SOURCE } from "./emergency.js";
 import { sodaClient, type SodaClient } from "./soda.js";
 import type { BoardStatData } from "./boardstat-data.js";
 
