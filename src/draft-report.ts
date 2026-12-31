@@ -327,14 +327,14 @@ async function draftReportInner(args: DraftArgs, client: ContentClient, soda: So
   // says "Call 911"). The answer is how_to_report's own 911 answer; for danger named only
   // in `details` or `when`, the City's built-in line for that danger.
   const flaggedPart = each.find((x) => assessDanger(x.asked).kinds.length || x.match?.emergency);
-  const cityCall911 = [whole, ...each.map((x) => x.match)].find((m) => m && !m.emergency && leadsWith911(m));
-  if (dangerWhole.kinds.length || whole.emergency || flaggedPart || cityCall911 || dangerOther) {
+  const cityCall911 = each.find((x) => x.match && leadsWith911(x.match))?.match;
+  if (dangerWhole.kinds.length || leadsWith911(whole) || flaggedPart || cityCall911 || dangerOther) {
     const emergency =
       whole.emergency ??
       flaggedPart?.match?.emergency ??
       emergencyLead(dangerWhole.kinds.length ? dangerWhole : flaggedPart ? assessDanger(flaggedPart.asked) : dangerOther ?? assessDanger(args.description), BUILT_IN_911);
     if (emergency?.ka_number && !whole.emergency && !flaggedPart?.match?.emergency) emergency.source += ` (the City's words, built into this server as read ${BUILT_IN_911_READ})`;
-    return notDrafted(whole.emergency ? whole.first_line : cityCall911 ? cityCall911.first_line : (flaggedPart?.match?.emergency ? flaggedPart.match!.first_line : (emergency?.call_911 ?? GENERIC_911)), emergency);
+    return notDrafted(leadsWith911(whole) ? whole.first_line : flaggedPart?.match?.emergency ? flaggedPart.match.first_line : (emergency?.call_911 ?? cityCall911?.first_line ?? GENERIC_911), emergency);
   }
 
   // The parts past MAX_PROBLEMS, named so the person can ask again (#58).

@@ -176,6 +176,8 @@ test("a later problem whose City article says to call 911 stops the draft, also 
   const d = await draft({ description });
   assert.equal(d.drafted, false);
   assert.match(d.first_line, /^Call 911 to report an eviction/);
+  // A danger, also in another field, leads before the City's article for a later problem.
+  assert.match((await draft({ description, details: "I smell gas" })).first_line, /gas/i);
   const read = client.article.bind(client);
   let failures = 1;
   client.article = async (ka) => {
