@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "A blocked hydrant" named with two or more other problems is now its own problem, answered last.
   It used to be added to the text of the other reports.
 - `draft_311_report` also reads problems past the third for danger, each on its own.
+- When 311's article for a second or third problem cannot be read, the answer for the others stands,
+  with a "Call 911" one first of all, and says which problem to ask about again. It used to be an error.
 - A phone number typed without dashes or spaces (2125551234), with long dashes, or in another script's
   digits (Arabic, Bengali) is now left out of a draft like any other.
   `how_to_report` leaves phone numbers and email addresses out of the words it says it recognized.

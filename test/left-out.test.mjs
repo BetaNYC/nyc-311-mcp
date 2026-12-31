@@ -147,6 +147,35 @@ test("a blocked hydrant named first does not hide a problem the City says to cal
   }
 });
 
+test("a later problem whose article cannot be read does not lose the 911 answer, or the other drafts", async () => {
+  const { client, draft, how } = await setup();
+  const read = client.article.bind(client);
+  client.article = async (ka) => {
+    if (ka === "KA-01034") throw new Error("offline");
+    return read(ka);
+  };
+  const locked = "my landlord locked me out, pothole, blocked hydrant";
+  const d = await draft({ description: locked });
+  assert.equal(d.drafted, false);
+  assert.match(d.first_line, /^Call 911/);
+  const h = await how({ description: locked });
+  assert.match(h.first_line, /^Call 911/);
+  assert.match(h.other_problems.at(-1).note, /could not be read just now.*offline/);
+  const other = await draft({ description: "pothole, garbage on the sidewalk, blocked hydrant" });
+  assert.deepEqual(other.reports.map((r) => r.status), ["drafted", "drafted", "not_looked_up"]);
+  assert.equal(other.reports[2].this_problem, "blocked hydrant");
+  assert.match(other.reports[2].note, /^311's articles for this problem could not be read just now\. Ask again about it on its own\. offline$/);
+  assert.match(other.first_line, /911/);
+  // The first problem's own article is the answer: without it, still an error.
+  await assert.rejects(how({ description: "blocked hydrant" }), /offline/);
+});
+
+test("a tax lot number (BBL) is kept, and a phone number after the letters is not", () => {
+  for (const keep of ["Pothole at BBL 1000010001", "bbl: 3012340056", "BBL #4-01234-0056"]) assert.equal(cleanText(keep).text, keep);
+  assert.doesNotMatch(cleanText("BBL 1000010001, call 2125551234").text, /555/);
+  assert.doesNotMatch(cleanText("BBL 212-555-1234").text, /555/);
+});
+
 test("splitting problems never cuts contact details so they show", () => {
   for (const contact of ["jane+plus@example.com", "salt-and-jane@example.com", "jane@bed-and-example.com", "212-555-1234\uff12", "212, 555 1234", "(212) 555, 1234", "212 and 555-1234"]) {
     const parts = splitProblems(`pothole, garbage, blocked hydrant, email ${contact}`);
