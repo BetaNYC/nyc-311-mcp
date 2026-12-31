@@ -84,6 +84,9 @@ export const asciiDigits = (s: string) =>
   });
 
 export const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+// The usual written shape (212-555-1234). Runs first, on the text as typed, so the wider patterns below,
+// which can start at a number before the phone number, only ever add to what it leaves out.
+const USUAL_PHONE = /(?<!\d)(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?!\d)/g;
 // Marks or spaces of any kind between the parts of a number: apps type long and unbreakable dashes too.
 // Not a comma or semicolon, which make a list, or a plus, which starts a number. A 311 request number (311-12345678) has 11 digits and is kept.
 const MARK = "[^\\p{L}\\p{N},;+]";
@@ -98,9 +101,9 @@ const CONTACT_LEFT_OUT = "[contact details left out]";
  */
 export const stripContact = (s: string) =>
   // As typed first: a wide digit right after a phone number ("555-1234２") would join it.
-  asciiDigits(s.replace(EMAIL, CONTACT_LEFT_OUT).replace(PHONE, CONTACT_LEFT_OUT))
+  asciiDigits(s.replace(EMAIL, CONTACT_LEFT_OUT).replace(USUAL_PHONE, CONTACT_LEFT_OUT))
     .replace(EMAIL, CONTACT_LEFT_OUT)
-    // The usual shape first: a ZIP code, year or date before a phone number must not use up its digits.
+    .replace(USUAL_PHONE, CONTACT_LEFT_OUT)
     .replace(PHONE, CONTACT_LEFT_OUT)
     // ponytail: small groups right after another number ("51 21 25 55 12 34") can leave the last group showing.
     .replace(DIGIT_GROUPS, CONTACT_LEFT_OUT);

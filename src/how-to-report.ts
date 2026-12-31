@@ -639,43 +639,55 @@ const SPANISH = /[áéíóúñ¿¡]|\b(ruido|vecin[oa]s?|calefaccion|basura|bach
 const BLOCKED_HYDRANT = /\b(block(ed|ing)?|obstruct(ed|ing)?)\b[^.]{0,20}\bhydrant|\bhydrant\b[^.]{0,20}\b(blocked|obstructed)\b/;
 const SNOW = /\b(snow\w*|ice|icy)\b/;
 
-/**
- * A description with more than one problem, split into one description per kind of
- * problem ("no hot water and the elevator is broken" → the hot water, the elevator).
- * Parts with no kind of their own ("my building", "the landlord won't fix it") go with
- * each. Returns one part when there is only one kind, and every part when there are more:
- * a caller that answers only the first MAX_PROBLEMS says which it left out (leftOutNote, #58).
- *
- * `forDanger`: the plain split, for the danger check only. Every part is joined with spaces and a blocked
- * hydrant stays with the others, so nothing done to make the parts read well can hide a danger.
- */
-export function splitProblems(description: string, forDanger = false): string[] {
-  const emails: string[] = []; // held aside, so "jane+plus@example.com" is not cut at "plus"
-  const text = normalize(description);
-  const parts = (forDanger ? text : text.replace(EMAIL, (m) => `\u0000${emails.push(m) - 1}\u0000`))
-    .split(/\s*(?:,|;|\band also\b|\balso\b|\bplus\b|\band\b|\by también\b|\by\b)\s*/)
-    .map((p) => p.replace(/\u0000(\d+)\u0000/g, (_, i) => emails[Number(i)]))
-    .filter((x) => x.length > 1);
-  if (parts.length < 2) return [description];
-  const fam = parts.map((p) => parseQuery(p).families);
-  const kinds = new Set(fam.flat());
-  // The hydrant goes last: the first problem is the main answer, and may be one the City says to call 911 for.
-  if (!forDanger)
-    parts.forEach((p, i) => {
-      if (fam[i].length || !BLOCKED_HYDRANT.test(p) || SNOW.test(p)) return;
-      fam[i] = ["parking"];
-      kinds.add("parking");
-    });
-  if (kinds.size < 2) return [description];
-  // A comma stays between two numbers, so a phone number does not run into the number before it.
-  const join = (xs: string[]) => (forDanger ? xs.join(" ") : xs.join(", ").replace(/(?<!\d), |, (?![\d(+])/g, " "));
-  const context = parts.filter((_, i) => fam[i].length === 0);
-  const out: string[] = [];
+/** The cuts between problems, and the parts of each kind joined with those of no kind ("my building"), by kind. */
+const cutProblems = (text: string) => text.split(/\s*(?:,|;|\band also\b|\balso\b|\bplus\b|\band\b|\by también\b|\by\b)\s*/).filter((x) => x.length > 1);
+function byKind(parts: string[], families: string[][], kinds: Set<string>, join: (xs: string[]) => string): Map<string, string> {
+  const context = parts.filter((_, i) => families[i].length === 0);
+  const out = new Map<string, string>();
   for (const k of kinds) {
-    const own = parts.filter((_, i) => fam[i][0] === k);
-    if (own.length) out.push(join([...own, ...context]));
+    const own = parts.filter((_, i) => families[i][0] === k);
+    if (own.length) out.set(k, join([...own, ...context]));
   }
-  return out.length > 1 ? out : [description];
+  return out;
+}
+
+/** One problem of a description: as shown to the person, and as matched to an article and read for danger. */
+export type Problem = { said: string; asked: string };
+
+/**
+ * A description with more than one problem, split into one per kind of problem ("no hot
+ * water and the elevator is broken" → the hot water, the elevator). Parts with no kind of
+ * their own ("my building", "the landlord won't fix it") go with each. Returns one when
+ * there is only one kind, and every one when there are more: a caller that answers only
+ * the first MAX_PROBLEMS says which it left out (leftOutNote, #58).
+ *
+ * `asked` is the plain split. `said` is tidied to read well: tidying the text that is matched
+ * or read for danger has hidden a 911 answer more than once ("baby not, breathing"), so it never is.
+ */
+export function splitProblems(description: string): Problem[] {
+  const whole = [{ said: description, asked: description }];
+  const text = normalize(description);
+  const familiesOf = (parts: string[]) => parts.map((p) => parseQuery(p).families);
+  const plainParts = cutProblems(text);
+  const plainFamilies = familiesOf(plainParts);
+  const plain = byKind(plainParts, plainFamilies, new Set(plainFamilies.flat()), (xs) => xs.join(" "));
+  if (plain.size < 2) return whole;
+
+  const emails: string[] = []; // held aside, so "jane+plus@example.com" is not cut at "plus"
+  const parts = cutProblems(text.replace(EMAIL, (m) => `\u0000${emails.push(m) - 1}\u0000`)).map((p) => p.replace(/\u0000(\d+)\u0000/g, (_, i) => emails[Number(i)]));
+  const families = familiesOf(parts);
+  const kinds = new Set(families.flat());
+  if (!plain.has("parking")) kinds.delete("parking"); // so a blocked hydrant is added last
+  // Last: the first problem is the main answer, and may be one the City says to call 911 for.
+  parts.forEach((p, i) => {
+    if (families[i].length || !BLOCKED_HYDRANT.test(p) || SNOW.test(p)) return;
+    families[i] = ["parking"];
+    kinds.add("parking");
+  });
+  // A comma stays between two numbers, so a phone number does not run into the number before it.
+  const said = byKind(parts, families, kinds, (xs) => xs.join(", ").replace(/(?<!\p{Nd}), |, (?![\p{Nd}(+])/gu, " "));
+  if (said.size < 2) return whole;
+  return [...said].map(([kind, s]) => ({ said: s, asked: plain.get(kind) ?? s }));
 }
 
 /** How many problems of one description how_to_report and draft_311_report answer in one call. */
@@ -1450,17 +1462,17 @@ async function howToReportInner(args: z.infer<z.ZodObject<typeof HOW_SHAPE>>, cl
   const limit = args.limit ?? 3;
 
   // More than one problem: one match per problem (the first is the main answer).
-  const named = args.category_id ? [args.description] : splitProblems(args.description);
+  const named = args.category_id ? [] : splitProblems(args.description);
   const parts = named.slice(0, MAX_PROBLEMS);
-  const leftOut = named.slice(MAX_PROBLEMS).map((p) => parseQuery(p).matched.join(", ") || "one more problem");
-  const mainQ = parts.length > 1 ? withDanger(parseQuery(parts[0]), q) : q;
+  const leftOut = named.slice(MAX_PROBLEMS).map((p) => parseQuery(p.said).matched.join(", ") || "one more problem");
+  const mainQ = parts.length > 1 ? withDanger(parseQuery(parts[0].asked), q) : q;
   const main = await matchOne(mainQ, client, cats.value, used, args.category_id, limit);
   const others: { for_words: string[]; best_match: Match | null; alternatives: Alternative[] }[] = [];
   for (const part of parts.slice(1)) {
-    const pq = parseQuery(part);
+    const pq = parseQuery(part.asked);
     const m = await matchOne(pq, client, cats.value, used, undefined, 2);
     if (m.best && m.best.ka_number === main.best?.ka_number) continue;
-    others.push({ for_words: pq.matched, best_match: m.best, alternatives: m.alternatives });
+    others.push({ for_words: parseQuery(part.said).matched, best_match: m.best, alternatives: m.alternatives });
   }
 
   const lead = main.best;
