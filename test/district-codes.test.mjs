@@ -115,4 +115,6 @@ test("how_to_report names the district it counted; for a bare one it still answe
   assert.ok(bare.best_match);
   assert.match(bare.in_your_district.note, /City Council District 1, or Community District 1 in .*\(for example Manhattan 1\), or, on a tool that takes it, council_district 1\./);
   assert.doesNotMatch(bare.in_your_district.note, /…/);
+  // The longer note is for the question, not for more of a long text typed as a district.
+  assert.doesNotMatch((await ask("a".repeat(310) + " jane@example.com 212-555-1234")).in_your_district.note, /jane|555/);
 });
