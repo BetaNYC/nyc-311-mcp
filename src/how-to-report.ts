@@ -640,7 +640,7 @@ const BLOCKED_HYDRANT = /\b(block(ed|ing)?|obstruct(ed|ing)?)\b[^.]{0,20}\bhydra
 const SNOW = /\b(snow\w*|ice|icy)\b/;
 
 /** One problem of a description: as shown to the person, and as matched to an article and read for danger. */
-export type Problem = { said: string; asked: string };
+export type Problem = { said: string; asked: string; /** The blocked hydrant, set apart by us: a lookup that would not be made without it. */ added?: true };
 const BETWEEN = /\s*(?:,|;|\band also\b|\balso\b|\bplus\b|\band\b|\by también\b|\by\b)\s*/g;
 /** An email address, with anything stuck to its end ("a@b.com-c@d.com"), which would show once the address is left out. */
 const WHOLE_EMAIL = new RegExp(`${EMAIL.source}(?:@[a-z0-9.-]+)*`, "gi");
@@ -706,8 +706,8 @@ export function splitProblems(description: string): Problem[] {
 
   // A blocked hydrant is a parking problem: it stays with another one, or is its own. Last, as the first
   // problem is the main answer, and may be one the City says to call 911 for.
-  if (parts.some((p) => p.hydrant) && !out.some((p) => p.kind === "parking")) out.push({ kind: "parking", said: show(context, true), asked: join(context) });
-  return out.map(({ said, asked }) => ({ said, asked }));
+  if (parts.some((p) => p.hydrant) && !out.some((p) => p.kind === "parking")) out.push({ kind: "parking", said: show(context, true), asked: join(context), added: true });
+  return out.map(({ kind: _, ...p }) => p);
 }
 
 /** The words a problem was recognized by, for a person to read. */

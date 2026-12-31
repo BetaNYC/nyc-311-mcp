@@ -170,6 +170,23 @@ test("a later problem whose article cannot be read does not lose the 911 answer,
   await assert.rejects(how({ description: "blocked hydrant" }), /offline/);
 });
 
+test("a later problem whose City article says to call 911 stops the draft, also when it is read only the second time", async () => {
+  const { client, draft } = await setup();
+  const description = "pothole, my landlord locked me out";
+  const d = await draft({ description });
+  assert.equal(d.drafted, false);
+  assert.match(d.first_line, /^Call 911 to report an eviction/);
+  const read = client.article.bind(client);
+  let failures = 1;
+  client.article = async (ka) => {
+    if (ka === "KA-02518" && failures-- > 0) throw new Error("offline");
+    return read(ka);
+  };
+  assert.match((await draft({ description })).first_line, /^Call 911 to report an eviction/);
+  failures = Infinity;
+  await assert.rejects(draft({ description }), /911.*offline/);
+});
+
 test("a tax lot number (BBL) is kept, and a phone number after the letters is not", () => {
   for (const keep of ["Pothole at BBL 1000010001", "bbl: 3012340056", "BBL #4-01234-0056"]) assert.equal(cleanText(keep).text, keep);
   assert.doesNotMatch(cleanText("BBL 1000010001, call 2125551234").text, /555/);
